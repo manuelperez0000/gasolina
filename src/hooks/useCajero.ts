@@ -17,8 +17,8 @@ interface UseCajeroReturn {
   loading: boolean
   selectedRegistro: RegistroGasolina | null
   modalOpen: boolean
-  modalLitros: number
-  setModalLitros: React.Dispatch<React.SetStateAction<number>>
+  modalLitros: string
+  setModalLitros: React.Dispatch<React.SetStateAction<string>>
   openModal: (registro: RegistroGasolina) => void
   closeModal: () => void
   handleSaveLitros: (e: FormEvent<HTMLFormElement>) => Promise<void>
@@ -29,7 +29,7 @@ export function useCajero(): UseCajeroReturn {
   const [loading, setLoading] = useState(true)
   const [selectedRegistro, setSelectedRegistro] = useState<RegistroGasolina | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
-  const [modalLitros, setModalLitros] = useState(0)
+  const [modalLitros, setModalLitros] = useState('')
 
   const fetchRegistros = useCallback(() => {
     const { start, end } = getTodayRange()
@@ -65,12 +65,12 @@ export function useCajero(): UseCajeroReturn {
   const openModal = useCallback((registro: RegistroGasolina) => {
     setSelectedRegistro(registro)
     const defaultLitros = registro.litros != null && registro.litros > 0
-      ? registro.litros
+      ? String(registro.litros)
       : registro.tipoVehiculo === 'moto'
-      ? 10
+      ? '10'
       : registro.tipoVehiculo === 'carro'
-      ? 25
-      : 0
+      ? '25'
+      : ''
     setModalLitros(defaultLitros)
     setModalOpen(true)
   }, [])

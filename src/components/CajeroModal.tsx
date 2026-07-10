@@ -1,12 +1,12 @@
-import type { FormEvent } from 'react'
+import type { FormEvent, ChangeEvent } from 'react'
 import type { RegistroGasolina } from '../types'
 
 interface CajeroModalProps {
   registro: RegistroGasolina | null
-  litros: number
+  litros: string
   open: boolean
   loading: boolean
-  onChangeLitros: (value: number) => void
+  onChangeLitros: (value: string) => void
   onClose: () => void
   onSave: (e: FormEvent<HTMLFormElement>) => Promise<void>
 }
@@ -54,11 +54,11 @@ export default function CajeroModal({
             <div className="modal-body">
               <label className="form-label">Cantidad de litros</label>
               <input
-                type="number"
+                type="text"
                 className="form-control"
                 value={litros}
-                onChange={(e) => onChangeLitros(Number(e.target.value))}
-                min={0}
+                onChange={(e: ChangeEvent<HTMLInputElement>) => { const v = e.target.value; if (v === '' || /^\d+$/.test(v)) onChangeLitros(v) }}
+                inputMode="numeric"
                 autoFocus
               />
             </div>

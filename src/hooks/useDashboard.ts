@@ -65,7 +65,7 @@ export function useDashboard(): UseDashboardReturn {
     return 'moto'
   })
   
-  const [litros, setLitros] = useState<number>(0)
+  const [litros, setLitros] = useState<string>('')
   const [fecha, setFecha] = useState<string>(() => {
     const d = new Date()
     return d.toISOString().slice(0, 10)

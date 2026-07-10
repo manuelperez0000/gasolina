@@ -90,7 +90,7 @@ const Dashboard = () => {
                   <div className="w-100 gap-2 d-flex justify-content-between align-items-center">
                     <div className="input-group w-100">
                       <span className="input-group-text"> <PiGasCanFill /> </span>
-                      <input type="number" className="form-control" value={litros} onChange={(e) => setLitros(Number(e.target.value))} min={0} />
+                      <input type="text" className="form-control" value={litros} onChange={(e) => { const v = e.target.value; if (v === '' || /^\d+$/.test(v)) setLitros(v) }} inputMode="numeric" />
                     </div>
 
                     <input type="date" className="form-control" value={fecha} onChange={(e) => setFecha(e.target.value)} />

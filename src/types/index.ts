@@ -66,8 +66,8 @@ export interface UseDashboardReturn {
   handleDelete: (id?: string) => Promise<void>
   tipoVehiculo: 'moto' | 'carro' | 'lancha'
   setTipoVehiculo: React.Dispatch<React.SetStateAction<'moto' | 'carro' | 'lancha'>>
-  litros: number
-  setLitros: React.Dispatch<React.SetStateAction<number>>
+  litros: string
+  setLitros: React.Dispatch<React.SetStateAction<string>>
   fecha: string
   setFecha: React.Dispatch<React.SetStateAction<string>>
   comunidad: string
