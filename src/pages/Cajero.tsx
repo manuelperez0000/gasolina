@@ -14,13 +14,15 @@ const Cajero = () => {
     handleSaveLitros,
   } = useCajero()
 
+  const totalLitros = registros.reduce((sum, r) => sum + (r.litros ?? 0), 0)
+
   return (
     <div>
       <div className="container p-1" style={{ maxWidth: 700 }}>
         <div className="card shadow">
           <div className="card-body p-3">
             <div className="d-flex align-items-center justify-content-between mb-3">
-              <h5 className="card-title mb-0">Placas registradas ({registros.length})</h5>
+              <h5 className="card-title mb-0">{registros.length} registros · {totalLitros} L</h5>
             </div>
             
             {registros.length === 0 ? (

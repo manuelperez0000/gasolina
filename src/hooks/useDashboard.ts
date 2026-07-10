@@ -3,12 +3,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState, useCallback, useEffect, type FormEvent } from 'react'
 import { useUserStore } from '../stores/useUserStore'
-//import { toast } from 'react-toastify'
+import { toast } from 'react-toastify'
 import {
   collection,
   query,
   where,
   orderBy,
+  onSnapshot,
   getDocs,
   addDoc,
   updateDoc,
@@ -23,6 +24,16 @@ const REGISTROS_COLLECTION = 'registros_gasolina'
 function getTodayRange(): { start: Date; end: Date } {
   const now = new Date()
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const end = new Date(start.getTime() + 86400000)
+  return { start, end }
+}
+
+function getRangeFromFecha(fechaStr: string): { start: Date; end: Date } {
+  const parts = fechaStr.split('-').map((p) => Number(p))
+  if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) {
+    return getTodayRange()
+  }
+  const start = new Date(parts[0], parts[1] - 1, parts[2])
   const end = new Date(start.getTime() + 86400000)
   return { start, end }
 }
@@ -43,6 +54,7 @@ export function useDashboard(): UseDashboardReturn {
   const [submitResult, setSubmitResult] = useState<SubmitResult | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editingPlaca, setEditingPlaca] = useState('')
+
   const [tipoVehiculo, setTipoVehiculo] = useState<'moto' | 'carro' | 'lancha'>(() => {
     try {
       const raw = window.localStorage.getItem('gasolina-tipo')
@@ -52,6 +64,7 @@ export function useDashboard(): UseDashboardReturn {
     }
     return 'moto'
   })
+  
   const [litros, setLitros] = useState<number>(0)
   const [fecha, setFecha] = useState<string>(() => {
     const d = new Date()
@@ -61,28 +74,7 @@ export function useDashboard(): UseDashboardReturn {
   const [apoyo, setApoyo] = useState<string>(() => 'general')
 
   const buscarRegistrosHoy = useCallback(async () => {
-    setLoading(true)
-    try {
-      const { start, end } = getTodayRange()
-      const q = query(
-        collection(db, REGISTROS_COLLECTION),
-        where('fecha', '>=', start),
-        where('fecha', '<', end),
-        orderBy('fecha', 'desc'),
-      )
-      const snapshot = await getDocs(q)
-      const docs = snapshot.docs.map(
-        (d) => ({ id: d.id, ...d.data() }) as RegistroGasolina,
-      )
-      docs.sort((a, b) => {
-        const aTime = a.fecha instanceof Date ? a.fecha.getTime() : 0
-        const bTime = b.fecha instanceof Date ? b.fecha.getTime() : 0
-        return bTime - aTime
-      })
-      setRegistros(docs)
-    } finally {
-      setLoading(false)
-    }
+    // no-op: real-time snapshot handles updates
   }, [])
 
   const user = useUserStore((s) => s.user)
@@ -100,44 +92,38 @@ export function useDashboard(): UseDashboardReturn {
 
       setLoading(true)
       try {
-        const { start, end } = getTodayRange()
+        const { start, end } = getRangeFromFecha(fecha)
         const q = query(
           collection(db, REGISTROS_COLLECTION),
           where('placa', '==', placaUpper),
         )
         const snapshot = await getDocs(q)
 
-        const existingToday = snapshot.docs.some((doc) => {
-          const data = doc.data() as { fecha?: unknown }
-          const fecha = toDate(data.fecha)
-          return fecha !== null && fecha >= start && fecha < end
+        const existingToday = snapshot.docs.some((snapDoc) => {
+          const data = snapDoc.data() as { fecha?: unknown }
+          const f = toDate(data.fecha)
+          return f !== null && f >= start && f < end
         })
 
         if (existingToday) {
           return {
             success: false,
-            message: 'Esta placa ya surtió gasolina hoy',
+            message: `Esta placa ya surtió gasolina el ${fecha}`,
           }
         }
 
-        // prepare fecha value: use selected fecha (YYYY-MM-DD) with current time or now if no date selected
+        // prepare fecha value: use selected fecha (YYYY-MM-DD) with current time
         const now = new Date()
-        let fechaValue: Date = now
-        if (fecha) {
-          const parts = fecha.split('-').map((p) => Number(p))
-          if (parts.length === 3 && parts.every((n) => !Number.isNaN(n))) {
-            const [y, m, d] = parts
-            fechaValue = new Date(
-              y,
-              m - 1,
-              d,
-              now.getHours(),
-              now.getMinutes(),
-              now.getSeconds(),
-              now.getMilliseconds(),
-            )
-          }
-        }
+        const parts = fecha.split('-').map((p) => Number(p))
+        const fechaValue = new Date(
+          parts[0],
+          parts[1] - 1,
+          parts[2],
+          now.getHours(),
+          now.getMinutes(),
+          now.getSeconds(),
+          now.getMilliseconds(),
+        )
 
         await addDoc(collection(db, REGISTROS_COLLECTION), {
           placa: placaUpper,
@@ -149,7 +135,6 @@ export function useDashboard(): UseDashboardReturn {
           tipoVehiculo: tipoVehiculo,
         })
 
-        await buscarRegistrosHoy()
         return { success: true, message: '¡Registrado con éxito!' }
       } catch (error) {
         console.error('Error al registrar placa:', error)
@@ -162,7 +147,7 @@ export function useDashboard(): UseDashboardReturn {
         setLoading(false)
       }
     },
-    [buscarRegistrosHoy, user, fecha, litros, comunidad, apoyo, tipoVehiculo],
+    [user, fecha, litros, comunidad, apoyo, tipoVehiculo],
   )
 
   const editarPlaca = useCallback(
@@ -174,7 +159,7 @@ export function useDashboard(): UseDashboardReturn {
 
       setLoading(true)
       try {
-        const { start, end } = getTodayRange()
+        const { start, end } = getRangeFromFecha(fecha)
         const q = query(
           collection(db, REGISTROS_COLLECTION),
           where('placa', '==', placaUpper),
@@ -184,14 +169,14 @@ export function useDashboard(): UseDashboardReturn {
         const existingToday = snapshot.docs.some((docSnapshot) => {
           if (docSnapshot.id === id) return false
           const data = docSnapshot.data() as { fecha?: unknown }
-          const fecha = toDate(data.fecha)
-          return fecha !== null && fecha >= start && fecha < end
+          const f = toDate(data.fecha)
+          return f !== null && f >= start && f < end
         })
 
         if (existingToday) {
           return {
             success: false,
-            message: 'Esta placa ya surtió gasolina hoy',
+            message: `Esta placa ya surtió gasolina el ${fecha}`,
           }
         }
 
@@ -199,7 +184,6 @@ export function useDashboard(): UseDashboardReturn {
           placa: placaUpper,
         })
 
-        await buscarRegistrosHoy()
         const result = { success: true, message: 'Placa actualizada correctamente' }
         setSubmitResult(result)
         return result
@@ -216,7 +200,7 @@ export function useDashboard(): UseDashboardReturn {
         setLoading(false)
       }
     },
-    [buscarRegistrosHoy],
+    [fecha],
   )
 
   const eliminarPlaca = useCallback(
@@ -224,7 +208,6 @@ export function useDashboard(): UseDashboardReturn {
       setLoading(true)
       try {
         await deleteDoc(doc(db, REGISTROS_COLLECTION, id))
-        await buscarRegistrosHoy()
         const result = { success: true, message: 'Placa eliminada correctamente' }
         setSubmitResult(result)
         return result
@@ -241,7 +224,7 @@ export function useDashboard(): UseDashboardReturn {
         setLoading(false)
       }
     },
-    [buscarRegistrosHoy],
+    [],
   )
 
   const handleSubmit = useCallback(
@@ -257,9 +240,47 @@ export function useDashboard(): UseDashboardReturn {
     [placa, registrarPlaca],
   )
 
+  // suscripción en tiempo real a los registros de hoy
   useEffect(() => {
-    buscarRegistrosHoy()
+    const { start, end } = getTodayRange()
+    const q = query(
+      collection(db, REGISTROS_COLLECTION),
+      where('fecha', '>=', start),
+      where('fecha', '<', end),
+      orderBy('fecha', 'desc'),
+    )
+
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const docs = snapshot.docs.map(
+          (d) => ({ id: d.id, ...d.data() }) as RegistroGasolina,
+        )
+        docs.sort((a, b) => {
+          const aTime = a.fecha instanceof Date ? a.fecha.getTime() : 0
+          const bTime = b.fecha instanceof Date ? b.fecha.getTime() : 0
+          return bTime - aTime
+        })
+        setRegistros(docs)
+        setLoading(false)
+      },
+      () => {
+        setLoading(false)
+      },
+    )
+
+    return () => unsubscribe()
   }, [])
+
+  // mostrar notificación cuando cambie submitResult
+  useEffect(() => {
+    if (!submitResult) return
+    if (submitResult.success) {
+      toast.success(submitResult.message)
+    } else {
+      toast.error(submitResult.message)
+    }
+  }, [submitResult])
 
   // persist tipoVehiculo
   useEffect(() => {

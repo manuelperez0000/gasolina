@@ -7,21 +7,10 @@ import { saveAs } from 'file-saver'
 import { RiFileExcel2Fill } from "react-icons/ri";
 import { useMemo, useState } from 'react'
 import { PiGasCanFill } from 'react-icons/pi'
+import { parseFecha } from '../utils/utils.ts'
 
 
-function parseFecha(value: unknown): Date | null {
-  if (value instanceof Date) return value
-  if (value && typeof value === 'object' && 'toDate' in value && typeof (value as { toDate: unknown }).toDate === 'function') {
-    return (value as { toDate: () => Date }).toDate()
-  }
-  if (typeof value === 'string' || typeof value === 'number') {
-    const parsed = new Date(value)
-    return Number.isNaN(parsed.getTime()) ? null : parsed
-  }
-  return null
-}
-
-export default function Dashboard() {
+const Dashboard = () => {
   const {
     registros,
     loading,
@@ -57,6 +46,11 @@ export default function Dashboard() {
     return registros.filter((registro) => registro.placa.toUpperCase().includes(filtro))
   }, [registros, filtroPlaca])
 
+  const totalLitros = useMemo(
+    () => registrosFiltrados.reduce((sum, r) => sum + (r.litros ?? 0), 0),
+    [registrosFiltrados],
+  )
+
   return (
     <div>
       <div className="container p-1" style={{ maxWidth: 600, width: '100%' }}>
@@ -64,7 +58,7 @@ export default function Dashboard() {
           <div className="card-body p-3">
             <form onSubmit={handleSubmit}>
               <div className="mb-3">
-                
+
                 <div className="d-flex align-items-center justify-content-between mb-1 w-100">
                   <h5 className="card-title">Registrar Surtido</h5>
                   <div className="btn-group" role="group" aria-label="Tipo de vehiculo">
@@ -142,7 +136,7 @@ export default function Dashboard() {
           <div className="card-body p-3">
             <div className="d-flex flex-row flex-wrap gap-2 align-items-center justify-content-between mb-3">
               <div className="d-flex flex-row align-items-center gap-2 flex-wrap flex-grow-1">
-                <h5 className="card-title mb-0">{registrosFiltrados.length} registros</h5>
+                <h5 className="card-title mb-0">{registrosFiltrados.length} registros · {totalLitros} L</h5>
                 <div className="input-group input-group-sm" style={{ minWidth: 220, flex: '1 1 220px' }}>
                   <input
                     type="text"
@@ -292,3 +286,5 @@ export default function Dashboard() {
     </div>
   )
 }
+
+export default Dashboard

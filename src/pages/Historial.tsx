@@ -141,7 +141,11 @@ export default function Historial() {
                     ) : loading ? null : registros.length === 0 ? (
                         <div className="text-muted">No hay registros para la fecha seleccionada.</div>
                     ) : (
-                        <div className="list-group">
+                        <>
+                            <div className="mb-2">
+                                <strong>{registros.length} registros · {registros.reduce((s, r) => s + (r.litros ?? 0), 0)} L totales</strong>
+                            </div>
+                            <div className="list-group">
                             {registros.map((registro) => {
                                 const fechaObj = parseFecha(registro.fecha)
                                 const fechaStr = fechaObj ? fechaObj.toLocaleString() : ''
@@ -165,6 +169,7 @@ export default function Historial() {
                                 )
                             })}
                         </div>
+                        </>
                     )}
                 </div>
             </div>

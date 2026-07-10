@@ -1,112 +1,168 @@
-import { useCallback, useState } from 'react'
-import { addDoc, collection } from 'firebase/firestore'
+import { useCallback, useEffect, useState } from 'react'
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  updateDoc,
+} from 'firebase/firestore'
 import { db } from '../db/firebase'
 import { toast } from 'react-toastify'
+import type { Usuario } from '../types'
 
 type UserRole = 'admin' | 'cajero'
 
 const USERS_COLLECTION = 'usuarios'
 
-function parsePermisos(value: string) {
-  return value
-    .split(',')
-    .map((item) => item.trim())
-    .filter(Boolean)
-}
-
 function getErrorMessage(error: unknown) {
-  if (error instanceof Error) {
-    return error.message
-  }
-
+  if (error instanceof Error) return error.message
   const err = error as Record<string, unknown>
-  return String(err?.message ?? 'Error al crear el usuario')
+  return String(err?.message ?? 'Error al procesar la solicitud')
 }
 
 export function useUserAdmin() {
+  const [usuarios, setUsuarios] = useState<Usuario[]>([])
+  const [loading, setLoading] = useState(false)
   const [nombre, setNombre] = useState('')
   const [correo, setCorreo] = useState('')
   const [tipo, setTipo] = useState<UserRole>('cajero')
-  const [permisos, setPermisos] = useState('')
   const [password, setPassword] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [successMessage, setSuccessMessage] = useState<string | null>(null)
+  const [editingId, setEditingId] = useState<string | null>(null)
+
+  const cargarUsuarios = useCallback(async () => {
+    try {
+      const snapshot = await getDocs(collection(db, USERS_COLLECTION))
+      const docs = snapshot.docs.map(
+        (d) => ({ id: d.id, ...d.data() }) as Usuario,
+      )
+      setUsuarios(docs)
+    } catch {
+      toast.error('Error al cargar usuarios')
+    }
+  }, [])
+
+  useEffect(() => {
+    cargarUsuarios()
+  }, [cargarUsuarios])
 
   const resetForm = () => {
     setNombre('')
     setCorreo('')
     setTipo('cajero')
-    setPermisos('')
+    setPassword('')
+    setEditingId(null)
+  }
+
+  const startEdit = (usuario: Usuario) => {
+    setEditingId(usuario.id ?? null)
+    setNombre(usuario.username)
+    setCorreo(usuario.email)
+    setTipo(usuario.rol)
     setPassword('')
   }
 
-  const crearUsuario = useCallback(
-    async (e: React.SubmitEvent<HTMLFormElement>) => {
+  const cancelEdit = () => {
+    resetForm()
+  }
+
+  const handleSubmit = useCallback(
+    async (e: React.FormEvent<HTMLFormElement>) => {
       e.preventDefault()
       setLoading(true)
-      setSuccessMessage(null)
 
-      if (!nombre || !correo || !password) {
-        toast.error('Nombre, correo y contraseña son obligatorios.')
+      if (!nombre || !correo) {
+        toast.error('Nombre y correo son obligatorios.')
         setLoading(false)
         return
       }
 
       try {
-        const response = await fetch(
-          `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${import.meta.env.VITE_FIREBASE_API_KEY}`,
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              email: correo,
-              password,
-              returnSecureToken: false,
-            }),
-          },
-        )
+        if (editingId) {
+          await updateDoc(doc(db, USERS_COLLECTION, editingId), {
+            username: nombre,
+            email: correo,
+            rol: tipo,
+          })
+          toast.success('Usuario actualizado exitosamente')
+        } else {
+          if (!password) {
+            toast.error('Contraseña es obligatoria para nuevos usuarios.')
+            setLoading(false)
+            return
+          }
 
-        const result = await response.json()
-        if (!response.ok) {
-          const message = result?.error?.message ?? 'No se pudo crear el usuario.'
-          throw new Error(message)
+          const response = await fetch(
+            `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${import.meta.env.VITE_FIREBASE_API_KEY}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                email: correo,
+                password,
+                returnSecureToken: false,
+              }),
+            },
+          )
+
+          const result = await response.json()
+          if (!response.ok) {
+            throw new Error(result?.error?.message ?? 'No se pudo crear el usuario.')
+          }
+
+          await addDoc(collection(db, USERS_COLLECTION), {
+            email: correo,
+            username: nombre,
+            rol: tipo,
+          })
+
+          toast.success('Usuario creado exitosamente')
         }
 
-        await addDoc(collection(db, USERS_COLLECTION), {
-          email: correo,
-          username: nombre,
-          rol: tipo,
-          permisos: parsePermisos(permisos),
-        })
-
-        setSuccessMessage('Usuario creado exitosamente.')
-        toast.success('Usuario creado exitosamente')
         resetForm()
+        await cargarUsuarios()
       } catch (error) {
-        const message = getErrorMessage(error)
-        toast.error(message)
+        toast.error(getErrorMessage(error))
       } finally {
         setLoading(false)
       }
     },
-    [nombre, correo, tipo, permisos, password],
+    [editingId, nombre, correo, tipo, password, cargarUsuarios],
+  )
+
+  const eliminarUsuario = useCallback(
+    async (usuario: Usuario) => {
+      if (!usuario.id) return
+      setLoading(true)
+      try {
+        await deleteDoc(doc(db, USERS_COLLECTION, usuario.id))
+        toast.success(`Usuario "${usuario.username}" eliminado`)
+        await cargarUsuarios()
+      } catch (error) {
+        toast.error(getErrorMessage(error))
+      } finally {
+        setLoading(false)
+      }
+    },
+    [cargarUsuarios],
   )
 
   return {
+    usuarios,
+    loading,
     nombre,
     correo,
     tipo,
-    permisos,
     password,
-    loading,
-    successMessage,
+    editingId,
     setNombre,
     setCorreo,
     setTipo,
-    setPermisos,
     setPassword,
-    crearUsuario,
+    handleSubmit,
+    startEdit,
+    cancelEdit,
+    eliminarUsuario,
+    resetForm,
   }
 }
