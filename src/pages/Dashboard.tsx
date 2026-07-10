@@ -156,45 +156,60 @@ const Dashboard = () => {
                   const sheet = workbook.addWorksheet('Registros de Hoy')
 
                   sheet.columns = [
-                    { header: 'Placa', key: 'placa', width: 15 },
-                    { header: 'Tipo', key: 'tipo', width: 12 },
+                    { header: 'Num', key: 'num', width: 6 },
+                    { header: 'Placas', key: 'placa', width: 15 },
+                    { header: 'Vehículos', key: 'vehiculos', width: 12 },
                     { header: 'Litros', key: 'litros', width: 10 },
                     { header: 'Comunidad', key: 'comunidad', width: 20 },
-                    { header: 'Apoyo', key: 'apoyo', width: 18 },
-                    { header: 'Fecha', key: 'fecha', width: 16 },
-                    { header: 'Registrado Por', key: 'registradoPor', width: 20 },
                   ]
 
-                  sheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }
-                  sheet.getRow(1).fill = {
+                  const borderStyle: Partial<ExcelJS.Borders> = {
+                    top: { style: 'thin' },
+                    left: { style: 'thin' },
+                    bottom: { style: 'thin' },
+                    right: { style: 'thin' },
+                  }
+
+                  const headerRow = sheet.getRow(1)
+                  headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } }
+                  headerRow.fill = {
                     type: 'pattern',
                     pattern: 'solid',
                     fgColor: { argb: 'FF0D6EFD' },
                   }
+                  headerRow.eachCell((cell) => { cell.border = borderStyle })
 
-                  registrosFiltrados.forEach((registro) => {
-                    const fechaObj = parseFecha(registro.fecha)
-                    const fechaStr = fechaObj ? fechaObj.toLocaleDateString() : ''
-                    const tipo = registro.tipoVehiculo === 'carro' ? 'Carro' : registro.tipoVehiculo === 'lancha' ? 'Lancha' : 'Moto'
-
-                    sheet.addRow({
+                  let totalLitros = 0
+                  registrosFiltrados.forEach((registro, i) => {
+                    const litros = registro.litros ?? 0
+                    totalLitros += litros
+                    const row = sheet.addRow({
+                      num: i + 1,
                       placa: registro.placa,
-                      tipo,
-                      litros: registro.litros ?? 0,
+                      vehiculos: 1,
+                      litros,
                       comunidad: registro.comunidad ?? 'La Horqueta',
-                      apoyo: registro.apoyo ?? 'general',
-                      fecha: fechaStr,
-                      registradoPor: registro.registradoPor,
                     })
+                    row.eachCell((cell) => { cell.border = borderStyle })
                   })
 
+                  const totalRow = sheet.addRow({
+                    num: '',
+                    placa: '',
+                    vehiculos: registrosFiltrados.length,
+                    litros: totalLitros,
+                    comunidad: '',
+                  })
+                  totalRow.font = { bold: true }
+                  totalRow.eachCell((cell) => { cell.border = borderStyle })
+
                   sheet.columns.forEach((column) => {
-                    column.alignment = { vertical: 'middle', horizontal: 'left' }
+                    column.alignment = { vertical: 'middle', horizontal: 'center' }
                   })
 
                   const buffer = await workbook.xlsx.writeBuffer()
                   const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
-                  saveAs(blob, `surtidos-${tipoVehiculo}-${new Date().toISOString().slice(0, 10)}.xlsx`)
+                  saveAs(blob, `surtidos-${new Date().toISOString().slice(0, 10)}.xlsx`)
                 }}
               >
                 <RiFileExcel2Fill />
