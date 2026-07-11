@@ -18,34 +18,38 @@ export default function Navbar({ user, onLogout }: NavbarProps) {
         <span className="navbar-brand mb-0">PDV</span>
 
         <div className="ms-auto d-flex gap-2 align-items-center">
+          <NavLink
+            to="/"
+            className={({ isActive }) => `nav-link-custom text-light ${isActive ? 'active' : ''}`}
+          >
+            <AiFillDashboard /> <div className="d-none d-md-inline">Registro</div>
+          </NavLink>
           {user.rol === 'admin' && (<>
-            <NavLink
-              to="/"
-              className={({ isActive }) => `nav-link-custom text-light ${isActive ? 'active' : ''}`}
-            >
-              <AiFillDashboard />
-            </NavLink>
+
             <NavLink
               to="/historial"
               className={({ isActive }) => `nav-link-custom text-light ${isActive ? 'active' : ''}`}
             >
-              <RiHistoryFill />
+              <RiHistoryFill /> <div className="d-none d-md-inline">Historial</div>
             </NavLink>
             <NavLink
               to="/usuarios"
               className={({ isActive }) => `nav-link-custom text-light ${isActive ? 'active' : ''}`}
             >
-              <IoPeople />
+              <IoPeople /> <div className="d-none d-md-inline">Personal</div>
+            </NavLink>
+            <NavLink
+              to="/cajero"
+              className={({ isActive }) => `nav-link-custom text-light ${isActive ? 'active' : ''}`}
+            >
+              <RiAccountBoxLine /> <div className="d-none d-md-inline">Caja</div>
             </NavLink>
           </>
           )}
 
-          <NavLink
-            to="/cajero"
-            className={({ isActive }) => `nav-link-custom text-light ${isActive ? 'active' : ''}`}
-          >
-            <RiAccountBoxLine />
-          </NavLink>
+
+
+
 
 
 

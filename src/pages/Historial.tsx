@@ -2,21 +2,8 @@ import { useState } from 'react'
 import { collection, getDocs, orderBy, query, where } from 'firebase/firestore'
 import { db } from '../db/firebase'
 import type { RegistroGasolina } from '../types'
-import ExcelJS from 'exceljs'
-import { saveAs } from 'file-saver'
 import { RiFileExcel2Fill } from 'react-icons/ri'
-
-function parseFecha(value: unknown): Date | null {
-    if (value instanceof Date) return value
-    if (value && typeof value === 'object' && 'toDate' in value && typeof (value as { toDate: unknown }).toDate === 'function') {
-        return (value as { toDate: () => Date }).toDate()
-    }
-    if (typeof value === 'string' || typeof value === 'number') {
-        const parsed = new Date(value)
-        return Number.isNaN(parsed.getTime()) ? null : parsed
-    }
-    return null
-}
+import { exportarExcel, parseFecha } from '../utils/utils'
 
 export default function Historial() {
     const [fechaBusqueda, setFechaBusqueda] = useState('')
@@ -70,52 +57,9 @@ export default function Historial() {
                                 type="button"
                                 className="btn btn-success btn-sm d-flex align-items-center justify-content-center"
                                 style={{ width: 38, height: 38, padding: 0 }}
-                                onClick={async () => {
+                                onClick={() => {
                                     if (registros.length === 0) return
-
-                                    const workbook = new ExcelJS.Workbook()
-                                    const sheet = workbook.addWorksheet('Historial')
-
-                                    sheet.columns = [
-                                        { header: 'Placa', key: 'placa', width: 15 },
-                                        { header: 'Tipo', key: 'tipo', width: 12 },
-                                        { header: 'Litros', key: 'litros', width: 10 },
-                                        { header: 'Comunidad', key: 'comunidad', width: 20 },
-                                        { header: 'Apoyo', key: 'apoyo', width: 18 },
-                                        { header: 'Fecha', key: 'fecha', width: 16 },
-                                        { header: 'Registrado Por', key: 'registradoPor', width: 20 },
-                                    ]
-
-                                    sheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }
-                                    sheet.getRow(1).fill = {
-                                        type: 'pattern',
-                                        pattern: 'solid',
-                                        fgColor: { argb: 'FF0D6EFD' },
-                                    }
-
-                                    registros.forEach((registro) => {
-                                        const fechaObj = parseFecha(registro.fecha)
-                                        const fechaStr = fechaObj ? fechaObj.toLocaleDateString() : ''
-                                        const tipo = registro.tipoVehiculo === 'carro' ? 'Carro' : registro.tipoVehiculo === 'lancha' ? 'Lancha' : 'Moto'
-
-                                        sheet.addRow({
-                                            placa: registro.placa,
-                                            tipo,
-                                            litros: registro.litros ?? 0,
-                                            comunidad: registro.comunidad ?? 'La Horqueta',
-                                            apoyo: registro.apoyo ?? 'general',
-                                            fecha: fechaStr,
-                                            registradoPor: registro.registradoPor,
-                                        })
-                                    })
-
-                                    sheet.columns.forEach((column) => {
-                                        column.alignment = { vertical: 'middle', horizontal: 'left' }
-                                    })
-
-                                    const buffer = await workbook.xlsx.writeBuffer()
-                                    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
-                                    saveAs(blob, `historial-${fechaBusqueda || 'sin-fecha'}.xlsx`)
+                                    exportarExcel(registros, 'Historial', `historial-${fechaBusqueda || 'sin-fecha'}.xlsx`)
                                 }}
                             >
                                 <RiFileExcel2Fill />
