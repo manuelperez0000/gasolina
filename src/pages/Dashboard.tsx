@@ -60,19 +60,20 @@ const Dashboard = () => {
                 <div className="d-flex align-items-center justify-content-between mb-1 w-100">
                   <h5 className="card-title">Registrar Surtido</h5>
                   <div className="btn-group" role="group" aria-label="Tipo de vehiculo">
-                    <button
-                      type="button"
-                      className={`btn ${tipoVehiculo === 'moto' ? 'btn-primary' : 'btn-outline-primary'}`}
-                      onClick={() => setTipoVehiculo('moto')}
-                    >
-                      <FaMotorcycle />
-                    </button>
+                    
                     <button
                       type="button"
                       className={`btn ${tipoVehiculo === 'carro' ? 'btn-primary' : 'btn-outline-primary'}`}
                       onClick={() => setTipoVehiculo('carro')}
                     >
                       <FaCar />
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn ${tipoVehiculo === 'moto' ? 'btn-primary' : 'btn-outline-primary'}`}
+                      onClick={() => setTipoVehiculo('moto')}
+                    >
+                      <FaMotorcycle />
                     </button>
                     <button
                       type="button"
