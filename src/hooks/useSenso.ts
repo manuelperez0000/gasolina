@@ -15,9 +15,11 @@ import type { TipoVehiculo, VehiculoSenso } from '../types'
 import {
   DEFAULT_COMUNIDAD,
   filterVehiculosSenso,
+  getNuevosVehiculosParaImportar,
   hasDuplicatePlaca,
   normalizeComunidad,
   normalizePlaca,
+  parseSensoExcel,
   validateVehiculoSenso,
 } from '../utils/sensoUtils'
 
@@ -30,8 +32,12 @@ export function useSenso() {
   const [tipoVehiculo, setTipoVehiculo] = useState<TipoVehiculo>('carro')
   const [comunidad, setComunidad] = useState(DEFAULT_COMUNIDAD)
   const [search, setSearch] = useState('')
-  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editingVehiculo, setEditingVehiculo] = useState<VehiculoSenso | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<VehiculoSenso | null>(null)
+  const [importModalOpen, setImportModalOpen] = useState(false)
+  const [addModalOpen, setAddModalOpen] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false)
 
   const cargarVehiculos = useCallback(async () => {
     setLoading(true)
@@ -58,19 +64,51 @@ export function useSenso() {
     setPlaca('')
     setTipoVehiculo('carro')
     setComunidad(DEFAULT_COMUNIDAD)
-    setEditingId(null)
   }, [])
 
   const startEdit = useCallback((vehiculo: VehiculoSenso) => {
-    setEditingId(vehiculo.id ?? null)
-    setPlaca(vehiculo.placa)
-    setTipoVehiculo(vehiculo.tipoVehiculo)
-    setComunidad(vehiculo.comunidad || DEFAULT_COMUNIDAD)
+    setEditingVehiculo(vehiculo)
   }, [])
 
   const cancelEdit = useCallback(() => {
-    resetForm()
-  }, [resetForm])
+    setEditingVehiculo(null)
+  }, [])
+
+  const saveEdit = useCallback(
+    async (
+      id: string,
+      data: { placa: string; tipoVehiculo: TipoVehiculo; comunidad: string },
+    ) => {
+      const validationError = validateVehiculoSenso(data.placa, data.tipoVehiculo)
+      if (validationError) {
+        toast.error(validationError)
+        return
+      }
+
+      if (hasDuplicatePlaca(vehiculos, data.placa, id)) {
+        toast.error('Ya existe un vehículo registrado con esa placa.')
+        return
+      }
+
+      setLoading(true)
+      try {
+        await updateDoc(doc(db, SENSO_COLLECTION, id), {
+          placa: normalizePlaca(data.placa),
+          tipoVehiculo: data.tipoVehiculo,
+          comunidad: normalizeComunidad(data.comunidad),
+        })
+        toast.success('Vehículo actualizado exitosamente')
+        setEditingVehiculo(null)
+        await cargarVehiculos()
+      } catch (error) {
+        console.error('Error al actualizar vehículo en senso:', error)
+        toast.error('Error al actualizar el vehículo')
+      } finally {
+        setLoading(false)
+      }
+    },
+    [vehiculos, cargarVehiculos],
+  )
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent<HTMLFormElement>) => {
@@ -82,7 +120,7 @@ export function useSenso() {
         return
       }
 
-      if (hasDuplicatePlaca(vehiculos, placa, editingId)) {
+      if (hasDuplicatePlaca(vehiculos, placa)) {
         toast.error('Ya existe un vehículo registrado con esa placa.')
         return
       }
@@ -95,14 +133,10 @@ export function useSenso() {
 
       setLoading(true)
       try {
-        if (editingId) {
-          await updateDoc(doc(db, SENSO_COLLECTION, editingId), payload)
-          toast.success('Vehículo actualizado exitosamente')
-        } else {
-          await addDoc(collection(db, SENSO_COLLECTION), payload)
-          toast.success('Vehículo registrado en el senso')
-        }
+        await addDoc(collection(db, SENSO_COLLECTION), payload)
+        toast.success('Vehículo registrado en el senso')
         resetForm()
+        setAddModalOpen(false)
         await cargarVehiculos()
       } catch (error) {
         console.error('Error al guardar vehículo en senso:', error)
@@ -111,7 +145,7 @@ export function useSenso() {
         setLoading(false)
       }
     },
-    [placa, tipoVehiculo, comunidad, editingId, vehiculos, resetForm, cargarVehiculos],
+    [placa, tipoVehiculo, comunidad, vehiculos, resetForm, cargarVehiculos],
   )
 
   const requestDelete = useCallback((vehiculo: VehiculoSenso) => {
@@ -129,8 +163,8 @@ export function useSenso() {
     try {
       await deleteDoc(doc(db, SENSO_COLLECTION, deleteTarget.id))
       toast.success('Vehículo eliminado del senso')
-      if (editingId === deleteTarget.id) {
-        resetForm()
+      if (editingVehiculo?.id === deleteTarget.id) {
+        setEditingVehiculo(null)
       }
       setDeleteTarget(null)
       await cargarVehiculos()
@@ -140,12 +174,113 @@ export function useSenso() {
     } finally {
       setLoading(false)
     }
-  }, [deleteTarget, editingId, resetForm, cargarVehiculos])
+  }, [deleteTarget, editingVehiculo?.id, cargarVehiculos])
+
+  const openImportModal = useCallback(() => setImportModalOpen(true), [])
+  const closeImportModal = useCallback(() => setImportModalOpen(false), [])
+  const openAddModal = useCallback(() => {
+    resetForm()
+    setAddModalOpen(true)
+  }, [resetForm])
+  const closeAddModal = useCallback(() => {
+    resetForm()
+    setAddModalOpen(false)
+  }, [resetForm])
+
+  const importarExcel = useCallback(
+    async (file: File) => {
+      setLoading(true)
+      try {
+        const importados = await parseSensoExcel(file)
+        if (importados.length === 0) {
+          toast.info('No se encontraron vehículos válidos en el archivo.')
+          return
+        }
+
+        const nuevos = getNuevosVehiculosParaImportar(vehiculos, importados)
+        if (nuevos.length === 0) {
+          toast.info('Todos los vehículos del archivo ya están registrados en el senso.')
+          setImportModalOpen(false)
+          return
+        }
+
+        await Promise.all(
+          nuevos.map((v) => addDoc(collection(db, SENSO_COLLECTION), v)),
+        )
+        toast.success(`Se importaron ${nuevos.length} vehículo(s) nuevos.`)
+        setImportModalOpen(false)
+        await cargarVehiculos()
+      } catch (error) {
+        console.error('Error al importar senso desde Excel:', error)
+        const message =
+          error instanceof Error
+            ? error.message
+            : 'Error al importar el archivo Excel'
+        toast.error(message)
+      } finally {
+        setLoading(false)
+      }
+    },
+    [vehiculos, cargarVehiculos],
+  )
 
   const vehiculosFiltrados = useMemo(
     () => filterVehiculosSenso(vehiculos, search),
     [vehiculos, search],
   )
+
+  const allSelected =
+    vehiculosFiltrados.length > 0 &&
+    vehiculosFiltrados.every((v) => v.id && selectedIds.includes(v.id))
+
+  const toggleSelect = useCallback((id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    )
+  }, [])
+
+  const toggleSelectAll = useCallback(() => {
+    if (allSelected) {
+      setSelectedIds([])
+      return
+    }
+    const ids = vehiculosFiltrados
+      .map((v) => v.id)
+      .filter((id): id is string => Boolean(id))
+    setSelectedIds(ids)
+  }, [allSelected, vehiculosFiltrados])
+
+  const requestBulkDelete = useCallback(() => {
+    if (selectedIds.length === 0) return
+    setBulkDeleteOpen(true)
+  }, [selectedIds.length])
+
+  const cancelBulkDelete = useCallback(() => {
+    setBulkDeleteOpen(false)
+  }, [])
+
+  const confirmBulkDelete = useCallback(async () => {
+    if (selectedIds.length === 0) return
+
+    setLoading(true)
+    try {
+      await Promise.all(
+        selectedIds.map((id) => deleteDoc(doc(db, SENSO_COLLECTION, id))),
+      )
+      toast.success(`Se eliminaron ${selectedIds.length} vehículo(s) del senso`)
+      if (editingVehiculo?.id && selectedIds.includes(editingVehiculo.id)) {
+        setEditingVehiculo(null)
+      }
+      setSelectedIds([])
+      setBulkDeleteOpen(false)
+      await cargarVehiculos()
+    } catch (error) {
+      console.error('Error al eliminar vehículos en lote:', error)
+      toast.error('Error al eliminar los vehículos seleccionados')
+    } finally {
+      setLoading(false)
+    }
+  }, [selectedIds, editingVehiculo?.id, cargarVehiculos])
 
   return {
     vehiculos: vehiculosFiltrados,
@@ -159,13 +294,29 @@ export function useSenso() {
     setComunidad,
     search,
     setSearch,
-    editingId,
+    editingVehiculo,
     deleteTarget,
     handleSubmit,
     startEdit,
     cancelEdit,
+    saveEdit,
     requestDelete,
     cancelDelete,
     confirmDelete,
+    importModalOpen,
+    openImportModal,
+    closeImportModal,
+    addModalOpen,
+    openAddModal,
+    closeAddModal,
+    importarExcel,
+    selectedIds,
+    allSelected,
+    bulkDeleteOpen,
+    toggleSelect,
+    toggleSelectAll,
+    requestBulkDelete,
+    cancelBulkDelete,
+    confirmBulkDelete,
   }
 }

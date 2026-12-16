@@ -4,7 +4,7 @@ import type { Usuario } from '../types'
 import { NavLink } from "react-router-dom"
 import { RiAccountBoxLine, RiHistoryFill } from 'react-icons/ri'
 import { IoPeople } from 'react-icons/io5'
-import { FaSignOutAlt } from 'react-icons/fa'
+import { FaCar, FaSignOutAlt } from 'react-icons/fa'
 
 interface NavbarProps {
   user: Usuario
@@ -13,7 +13,7 @@ interface NavbarProps {
 
 export default function Navbar({ user, onLogout }: NavbarProps) {
   return (
-    <nav className="navbar navbar-dark" style={{ backgroundColor: '#30474e' }}>
+    <nav className="navbar navbar-dark fixed-top shadow-sm" style={{ backgroundColor: '#30474e' }}>
       <div className="container d-flex align-items-center">
         <span className="navbar-brand mb-0">PDV</span>
 
@@ -55,7 +55,7 @@ export default function Navbar({ user, onLogout }: NavbarProps) {
               to="/senso"
               className={({ isActive }) => `nav-link-custom text-light ${isActive ? 'active' : ''}`}
             >
-              <RiAccountBoxLine /> <div className="d-none d-md-inline">Senso</div>
+              <FaCar /> <div className="d-none d-md-inline">Senso</div>
             </NavLink>
           )}
 

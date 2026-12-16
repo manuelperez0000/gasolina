@@ -1,6 +1,6 @@
 import { useUserAdmin } from '../hooks/useUserAdmin'
-import type { UserRole } from '../types'
-import { FaTrash, FaPencilAlt, FaTimes } from 'react-icons/fa'
+import { FaTrash, FaPencilAlt, FaPlus } from 'react-icons/fa'
+import UserModal from '../components/UserModal'
 
 export default function UserAdmin() {
   const {
@@ -11,6 +11,8 @@ export default function UserAdmin() {
     tipo,
     password,
     editingId,
+    modalOpen,
+    openAddModal,
     setNombre,
     setCorreo,
     setTipo,
@@ -23,85 +25,19 @@ export default function UserAdmin() {
 
   return (
     <div className="container p-1" style={{ maxWidth: 600 }}>
-      <div className="card shadow mb-3">
-        <div className="card-body p-3">
-          <h4 className="card-title mb-3">
-            {editingId ? 'Editar Usuario' : 'Nuevo Usuario'}
-          </h4>
-          <form onSubmit={handleSubmit}>
-            <div className="mb-3">
-              <label className="form-label">Nombre</label>
-              <input
-                type="text"
-                className="form-control"
-                value={nombre}
-                onChange={(e) => setNombre(e.target.value)}
-                required
-              />
-            </div>
-            <div className="mb-3">
-              <label className="form-label">Correo electrónico</label>
-              <input
-                type="email"
-                className="form-control"
-                value={correo}
-                onChange={(e) => setCorreo(e.target.value)}
-                required
-              />
-            </div>
-            <div className="mb-3">
-              <label className="form-label">Tipo de usuario</label>
-              <select
-                className="form-select"
-                value={tipo}
-                onChange={(e) => setTipo(e.target.value as UserRole)}
-              >
-                <option value="cajero">Cajero</option>
-                <option value="registrador">Registrador</option>
-                <option value="admin">Admin</option>
-              </select>
-            </div>
-            <div className="mb-3">
-              <label className="form-label">
-                {editingId ? 'Nueva contraseña (dejar vacío para mantener)' : 'Contraseña'}
-              </label>
-              <input
-                type="password"
-                className="form-control"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required={!editingId}
-              />
-            </div>
-            <div className="d-flex gap-2">
-              <button
-                type="submit"
-                className="btn btn-primary flex-fill"
-                disabled={loading}
-              >
-                {loading
-                  ? 'Guardando...'
-                  : editingId
-                    ? 'Guardar cambios'
-                    : 'Crear usuario'}
-              </button>
-              {editingId && (
-                <button
-                  type="button"
-                  className="btn btn-outline-secondary"
-                  onClick={cancelEdit}
-                >
-                  <FaTimes /> Cancelar
-                </button>
-              )}
-            </div>
-          </form>
-        </div>
-      </div>
-
       <div className="card shadow">
         <div className="card-body p-3">
-          <h5 className="card-title mb-3">Usuarios registrados ({usuarios.length})</h5>
+          <div className="d-flex justify-content-between align-items-center mb-3">
+            <h5 className="card-title mb-0">Usuarios registrados ({usuarios.length})</h5>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm d-flex align-items-center gap-1"
+              onClick={openAddModal}
+              disabled={loading}
+            >
+              <FaPlus /> Agregar usuario
+            </button>
+          </div>
           {usuarios.length === 0 ? (
             <p className="text-muted mb-0">No hay usuarios registrados.</p>
           ) : (
@@ -148,6 +84,21 @@ export default function UserAdmin() {
           )}
         </div>
       </div>
+      <UserModal
+        open={modalOpen}
+        loading={loading}
+        editingId={editingId}
+        nombre={nombre}
+        correo={correo}
+        tipo={tipo}
+        password={password}
+        onChangeNombre={setNombre}
+        onChangeCorreo={setCorreo}
+        onChangeTipo={setTipo}
+        onChangePassword={setPassword}
+        onClose={cancelEdit}
+        onSubmit={handleSubmit}
+      />
     </div>
   )
 }

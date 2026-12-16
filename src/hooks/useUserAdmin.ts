@@ -27,6 +27,7 @@ export function useUserAdmin() {
   const [tipo, setTipo] = useState<UserRole>('cajero')
   const [password, setPassword] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [modalOpen, setModalOpen] = useState(false)
 
   const cargarUsuarios = useCallback(async () => {
     try {
@@ -52,16 +53,23 @@ export function useUserAdmin() {
     setEditingId(null)
   }
 
+  const openAddModal = () => {
+    resetForm()
+    setModalOpen(true)
+  }
+
   const startEdit = (usuario: Usuario) => {
     setEditingId(usuario.id ?? null)
     setNombre(usuario.username)
     setCorreo(usuario.email)
     setTipo(usuario.rol)
     setPassword('')
+    setModalOpen(true)
   }
 
   const cancelEdit = () => {
     resetForm()
+    setModalOpen(false)
   }
 
   const handleSubmit = useCallback(
@@ -116,6 +124,9 @@ export function useUserAdmin() {
 
           toast.success('Usuario creado exitosamente')
         }
+        resetForm()
+        setModalOpen(false)
+        await cargarUsuarios()
 
         resetForm()
         await cargarUsuarios()
@@ -153,6 +164,8 @@ export function useUserAdmin() {
     tipo,
     password,
     editingId,
+    modalOpen,
+    openAddModal,
     setNombre,
     setCorreo,
     setTipo,

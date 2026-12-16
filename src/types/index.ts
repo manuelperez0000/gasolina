@@ -74,6 +74,17 @@ export interface UseDashboardReturn {
   handleSaveEdit: (id: string) => Promise<void>,
   handleCancelEdit: () => void,
   handleStartEdit: (registro: { id?: string; placa: string }) => void,
+  editingRegistro: RegistroGasolina | null,
+  openEditModal: (registro: RegistroGasolina) => void,
+  closeEditModal: () => void,
+  saveEditRegistro: (id: string, data: {
+    placa: string
+    tipoVehiculo: TipoVehiculo
+    litros: number
+    comunidad: string
+    apoyo: string
+    fecha: string
+  }) => Promise<void>,
   handleDelete: (id?: string) => Promise<void>
   tipoVehiculo: 'moto' | 'carro' | 'lancha'
   setTipoVehiculo: React.Dispatch<React.SetStateAction<'moto' | 'carro' | 'lancha'>>

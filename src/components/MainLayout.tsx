@@ -34,7 +34,9 @@ const MainLayout = () => {
     return (
         <>
             <Navbar user={user} onLogout={handleLogout} />
-            <Outlet />
+            <main className="pb-5" style={{ paddingTop: '4.5rem' }}>
+                <Outlet />
+            </main>
         </>
     )
 }

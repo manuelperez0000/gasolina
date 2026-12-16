@@ -55,6 +55,7 @@ export function useDashboard(): UseDashboardReturn {
   const [submitResult, setSubmitResult] = useState<SubmitResult | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editingPlaca, setEditingPlaca] = useState('')
+  const [editingRegistro, setEditingRegistro] = useState<RegistroGasolina | null>(null)
 
   const [tipoVehiculo, setTipoVehiculo] = useState<'moto' | 'carro' | 'lancha'>(() => {
     try {
@@ -341,6 +342,86 @@ export function useDashboard(): UseDashboardReturn {
     await eliminarPlaca(id)
   }
 
+  const openEditModal = useCallback((registro: RegistroGasolina) => {
+    setEditingRegistro(registro)
+  }, [])
+
+  const closeEditModal = useCallback(() => {
+    setEditingRegistro(null)
+  }, [])
+
+  const saveEditRegistro = useCallback(
+    async (
+      id: string,
+      data: {
+        placa: string
+        tipoVehiculo: 'moto' | 'carro' | 'lancha'
+        litros: number
+        comunidad: string
+        apoyo: string
+        fecha: string
+      },
+    ) => {
+      const placaUpper = data.placa.toUpperCase().trim()
+      if (!placaUpper) {
+        toast.error('Ingrese una placa válida')
+        return
+      }
+
+      setLoading(true)
+      try {
+        const { start, end } = getRangeFromFecha(data.fecha)
+        const q = query(
+          collection(db, REGISTROS_COLLECTION),
+          where('placa', '==', placaUpper),
+        )
+        const snapshot = await getDocs(q)
+
+        const existingOnDate = snapshot.docs.some((docSnapshot) => {
+          if (docSnapshot.id === id) return false
+          const docData = docSnapshot.data() as { fecha?: unknown }
+          const f = toDate(docData.fecha)
+          return f !== null && f >= start && f < end
+        })
+
+        if (existingOnDate) {
+          toast.error(`Esta placa ya surtió gasolina el ${data.fecha}`)
+          return
+        }
+
+        const now = new Date()
+        const parts = data.fecha.split('-').map((p) => Number(p))
+        const fechaValue = new Date(
+          parts[0],
+          parts[1] - 1,
+          parts[2],
+          now.getHours(),
+          now.getMinutes(),
+          now.getSeconds(),
+          now.getMilliseconds(),
+        )
+
+        await updateDoc(doc(db, REGISTROS_COLLECTION, id), {
+          placa: placaUpper,
+          tipoVehiculo: data.tipoVehiculo,
+          litros: data.litros,
+          comunidad: data.comunidad,
+          apoyo: data.apoyo,
+          fecha: fechaValue,
+        })
+
+        toast.success('Registro actualizado correctamente')
+        setEditingRegistro(null)
+      } catch (error) {
+        console.error('Error al actualizar registro:', error)
+        toast.error('Error al actualizar el registro')
+      } finally {
+        setLoading(false)
+      }
+    },
+    [],
+  )
+
   return {
     registros,
     loading,
@@ -359,6 +440,10 @@ export function useDashboard(): UseDashboardReturn {
     handleSaveEdit,
     handleDelete,
     handleCancelEdit,
+    editingRegistro,
+    openEditModal,
+    closeEditModal,
+    saveEditRegistro,
     tipoVehiculo,
     setTipoVehiculo,
     litros,

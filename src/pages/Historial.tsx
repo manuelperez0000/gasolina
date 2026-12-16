@@ -50,25 +50,25 @@ export default function Historial() {
         <div className="container p-1" style={{ maxWidth: 700 }}>
             <div className="card shadow">
                 <div className="card-body p-4">
-                    <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2 mb-1">
-                        <div className="d-flex align-items-center justify-content-between">
-                            <h4 className="mb-0">Historial</h4>
-                            <button
-                                type="button"
-                                className="btn btn-success btn-sm d-flex align-items-center justify-content-center"
-                                style={{ width: 38, height: 38, padding: 0 }}
-                                onClick={() => {
-                                    if (registros.length === 0) return
-                                    exportarExcel(registros, 'Historial', `historial-${fechaBusqueda || 'sin-fecha'}.xlsx`)
-                                }}
-                            >
-                                <RiFileExcel2Fill />
-                            </button>
+                    <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3 pb-3 border-bottom">
+                        <div>
+                            <h4 className="mb-1">Historial</h4>
+                            <p className="text-muted small mb-0">Consulta los registros por fecha.</p>
                         </div>
-                        <p className="text-muted mb-0">Consulta los registros por fecha.</p>
+                        <button
+                            type="button"
+                            className="btn btn-success btn-sm d-flex align-items-center gap-2"
+                            disabled={registros.length === 0}
+                            onClick={() => {
+                                if (registros.length === 0) return
+                                exportarExcel(registros, 'Historial', `historial-${fechaBusqueda || 'sin-fecha'}.xlsx`)
+                            }}
+                        >
+                            <RiFileExcel2Fill /> Exportar Excel
+                        </button>
                     </div>
 
-                    <form onSubmit={buscarRegistros} className="d-flex justify-content-between gap-2 mb-1">
+                    <form onSubmit={buscarRegistros} className="d-flex gap-2 mb-3">
                         <input
                             type="date"
                             className="form-control"

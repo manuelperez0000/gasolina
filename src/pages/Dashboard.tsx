@@ -7,6 +7,7 @@ import { useMemo, useState } from 'react'
 import { PiGasCanFill } from 'react-icons/pi'
 import { exportarExcel, parseFecha } from '../utils/utils.ts'
 import { useUserStore } from '../stores/useUserStore'
+import EditRegistroModal from '../components/EditRegistroModal'
 
 
 const Dashboard = () => {
@@ -24,6 +25,10 @@ const Dashboard = () => {
     handleCancelEdit,
     handleStartEdit,
     handleDelete,
+    editingRegistro,
+    openEditModal,
+    closeEditModal,
+    saveEditRegistro,
     tipoVehiculo,
     setTipoVehiculo,
     litros,
@@ -174,64 +179,34 @@ const Dashboard = () => {
                       key={r.id}
                       className="list-group-item d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-3"
                     >
-                      {editingId === r.id ? (
-                        <div className="d-flex flex-grow-1 gap-2 align-items-center">
-                          <input
-                            type="text"
-                            className="form-control form-control-sm text-uppercase"
-                            value={editingPlaca}
-                            onChange={(e) => setEditingPlaca(e.target.value.toUpperCase())}
-                            disabled={loading}
-                          />
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-success"
-                            onClick={() => handleSaveEdit(r.id!)}
-                            disabled={loading}
-                          >
-                            Guardar
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-outline-secondary"
-                            onClick={handleCancelEdit}
-                            disabled={loading}
-                          >
-                            Cancelar
-                          </button>
-                        </div>
-                      ) : (
-                        <>
-                          <div>
-                            <span className="fw-bold text-uppercase d-block">{r.placa}</span>
-                            <small className="text-muted d-flex flex-wrap gap-2 align-items-center">
-                              <TipoIcon />
-                              <span>{r.litros ?? 0} L</span>
-                              <span>• {r.apoyo ?? 'general'}</span>
-                              <span>• {r.comunidad ?? 'La Horqueta'}</span>
-                              <span className="ms-2">{fechaStr}</span>
-                            </small>
-                          </div>
-                          <div className="btn-group">
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-outline-primary"
-                              onClick={() => handleStartEdit(r)}
-                              disabled={loading}
-                            >
-                              <HiPencilSquare />
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-outline-danger"
-                              onClick={() => handleDelete(r.id)}
-                              disabled={loading}
-                            >
-                              <FaTrash />
-                            </button>
-                          </div>
-                        </>
-                      )}
+                      <div>
+                        <span className="fw-bold text-uppercase d-block">{r.placa}</span>
+                        <small className="text-muted d-flex flex-wrap gap-2 align-items-center">
+                          <TipoIcon />
+                          <span>{r.litros ?? 0} L</span>
+                          <span>• {r.apoyo ?? 'general'}</span>
+                          <span>• {r.comunidad ?? 'La Horqueta'}</span>
+                          <span className="ms-2">{fechaStr}</span>
+                        </small>
+                      </div>
+                      <div className="btn-group">
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-primary"
+                          onClick={() => openEditModal(r)}
+                          disabled={loading}
+                        >
+                          <HiPencilSquare />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-danger"
+                          onClick={() => handleDelete(r.id)}
+                          disabled={loading}
+                        >
+                          <FaTrash />
+                        </button>
+                      </div>
                     </div>
                   )
                 })}
@@ -241,6 +216,14 @@ const Dashboard = () => {
         </div>
         )}
       </div>
+
+      <EditRegistroModal
+        open={Boolean(editingRegistro)}
+        registro={editingRegistro}
+        loading={loading}
+        onClose={closeEditModal}
+        onSave={saveEditRegistro}
+      />
     </div>
   )
 }
