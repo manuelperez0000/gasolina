@@ -13,7 +13,7 @@ interface NavbarProps {
 
 export default function Navbar({ user, onLogout }: NavbarProps) {
   return (
-    <nav className="navbar navbar-dark fixed-top shadow-sm" style={{ backgroundColor: '#30474e' }}>
+    <nav className="navbar navbar-dark navbar-app fixed-top">
       <div className="container d-flex align-items-center">
         <span className="navbar-brand mb-0">PDV</span>
 
