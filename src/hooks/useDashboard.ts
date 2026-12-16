@@ -20,6 +20,7 @@ import { db } from '../db/firebase'
 import type { RegistroGasolina, SubmitResult, UseDashboardReturn } from '../types'
 
 const REGISTROS_COLLECTION = 'registros_gasolina'
+const SENSO_COLLECTION = 'senso'
 
 function getTodayRange(): { start: Date; end: Date } {
   const now = new Date()
@@ -92,6 +93,19 @@ export function useDashboard(): UseDashboardReturn {
 
       setLoading(true)
       try {
+        const sensoQuery = query(
+          collection(db, SENSO_COLLECTION),
+          where('placa', '==', placaUpper),
+        )
+        const sensoSnapshot = await getDocs(sensoQuery)
+
+        if (sensoSnapshot.empty) {
+          return {
+            success: false,
+            message: 'Este vehículo no se encuentra en el senso',
+          }
+        }
+
         const { start, end } = getRangeFromFecha(fecha)
         const q = query(
           collection(db, REGISTROS_COLLECTION),
@@ -159,6 +173,19 @@ export function useDashboard(): UseDashboardReturn {
 
       setLoading(true)
       try {
+        const sensoQuery = query(
+          collection(db, SENSO_COLLECTION),
+          where('placa', '==', placaUpper),
+        )
+        const sensoSnapshot = await getDocs(sensoQuery)
+
+        if (sensoSnapshot.empty) {
+          return {
+            success: false,
+            message: 'Este vehículo no se encuentra en el senso',
+          }
+        }
+
         const { start, end } = getRangeFromFecha(fecha)
         const q = query(
           collection(db, REGISTROS_COLLECTION),

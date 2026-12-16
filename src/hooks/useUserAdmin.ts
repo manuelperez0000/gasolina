@@ -9,9 +9,7 @@ import {
 } from 'firebase/firestore'
 import { db } from '../db/firebase'
 import { toast } from 'react-toastify'
-import type { Usuario } from '../types'
-
-type UserRole = 'admin' | 'cajero'
+import type { UserRole, Usuario } from '../types'
 
 const USERS_COLLECTION = 'usuarios'
 

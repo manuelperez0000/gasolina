@@ -6,9 +6,11 @@ import { RiFileExcel2Fill } from "react-icons/ri";
 import { useMemo, useState } from 'react'
 import { PiGasCanFill } from 'react-icons/pi'
 import { exportarExcel, parseFecha } from '../utils/utils.ts'
+import { useUserStore } from '../stores/useUserStore'
 
 
 const Dashboard = () => {
+  const user = useUserStore((state) => state.user)
   const {
     registros,
     loading,
@@ -60,7 +62,7 @@ const Dashboard = () => {
                 <div className="d-flex align-items-center justify-content-between mb-1 w-100">
                   <h5 className="card-title">Registrar Surtido</h5>
                   <div className="btn-group" role="group" aria-label="Tipo de vehiculo">
-                    
+
                     <button
                       type="button"
                       className={`btn ${tipoVehiculo === 'carro' ? 'btn-primary' : 'btn-outline-primary'}`}
@@ -130,7 +132,7 @@ const Dashboard = () => {
             </form>
           </div>
         </div>
-
+        {user?.rol === 'admin' && (
         <div className="card shadow">
           <div className="card-body p-3">
             <div className="d-flex flex-row flex-wrap gap-2 align-items-center justify-content-between mb-3">
@@ -237,6 +239,7 @@ const Dashboard = () => {
             )}
           </div>
         </div>
+        )}
       </div>
     </div>
   )

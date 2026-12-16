@@ -1,8 +1,19 @@
+export type UserRole = 'admin' | 'cajero' | 'registrador'
+
+export type TipoVehiculo = 'moto' | 'carro' | 'lancha'
+
 export interface Usuario {
   id?: string
   email: string
   username: string
-  rol: 'admin' | 'cajero'
+  rol: UserRole
+}
+
+export interface VehiculoSenso {
+  id?: string
+  placa: string
+  tipoVehiculo: TipoVehiculo
+  comunidad: string
 }
 
 export interface RegistroGasolina {

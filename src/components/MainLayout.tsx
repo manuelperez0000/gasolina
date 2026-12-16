@@ -1,10 +1,11 @@
-import { Outlet, useNavigate } from "react-router-dom"
+import { Outlet, useLocation, useNavigate } from "react-router-dom"
 import { useEffect } from 'react'
 import Navbar from "../components/Navbar"
 import { useAuth } from "../hooks/useAuth"
 
 const MainLayout = () => {
     const navigate = useNavigate()
+    const location = useLocation()
     const { user, logout, loading } = useAuth()
 
     const handleLogout = async () => {
@@ -15,8 +16,17 @@ const MainLayout = () => {
     useEffect(() => {
         if (!loading && !user) {
             navigate('/login')
+            return
         }
-    }, [loading, user, navigate])
+
+        if (!loading && user) {
+            if (user.rol === 'cajero' && location.pathname !== '/cajero') {
+                navigate('/cajero', { replace: true })
+            } else if (user.rol === 'registrador' && location.pathname !== '/registro') {
+                navigate('/registro', { replace: true })
+            }
+        }
+    }, [loading, user, navigate, location.pathname])
 
     if (loading) return null
     if (!user) return null

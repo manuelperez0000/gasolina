@@ -1,4 +1,5 @@
 import { useUserAdmin } from '../hooks/useUserAdmin'
+import type { UserRole } from '../types'
 import { FaTrash, FaPencilAlt, FaTimes } from 'react-icons/fa'
 
 export default function UserAdmin() {
@@ -53,9 +54,10 @@ export default function UserAdmin() {
               <select
                 className="form-select"
                 value={tipo}
-                onChange={(e) => setTipo(e.target.value as 'admin' | 'cajero')}
+                onChange={(e) => setTipo(e.target.value as UserRole)}
               >
-                <option value="cajero">Registrador</option>
+                <option value="cajero">Cajero</option>
+                <option value="registrador">Registrador</option>
                 <option value="admin">Admin</option>
               </select>
             </div>

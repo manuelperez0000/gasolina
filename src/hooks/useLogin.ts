@@ -62,7 +62,7 @@ const useLogin = () => {
             const res = await signInWithEmailAndPassword(auth, email, password)
             console.log('Login successful:', res.user)
 
-            navigate('/')
+            navigate('/registro')
 
         } catch (error) {
             const err = error as { code?: string }
@@ -73,7 +73,7 @@ const useLogin = () => {
                     : code === 'auth/invalid-email'
                         ? 'Correo inválido'
                         : 'Error al iniciar sesión'
-            console.error('Login error:', message)
+            console.error('Login error:', error)
             toast.error(message)
         } finally {
             setLoading(false)
