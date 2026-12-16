@@ -5,7 +5,6 @@ import ConfirmDeleteModal from '../components/ConfirmDeleteModal'
 import EditSensoModal from '../components/EditSensoModal'
 import ImportSensoModal from '../components/ImportSensoModal'
 import { useSenso } from '../hooks/useSenso'
-import type { TipoVehiculo } from '../types'
 import { exportarSensoExcel } from '../utils/sensoUtils'
 
 const TIPO_ICON = {
