@@ -1,6 +1,7 @@
-import { FaCar, FaFileUpload, FaMotorcycle, FaPencilAlt, FaPlus, FaShip, FaTrash } from 'react-icons/fa'
+import { FaCar, FaFileUpload, FaMotorcycle, FaPencilAlt, FaPlus, FaShip, FaTint, FaTrash } from 'react-icons/fa'
 import { RiFileExcel2Fill } from 'react-icons/ri'
 import AddSensoModal from '../components/AddSensoModal'
+import BulkSurtirModal from '../components/BulkSurtirModal'
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal'
 import EditSensoModal from '../components/EditSensoModal'
 import ImportSensoModal from '../components/ImportSensoModal'
@@ -30,6 +31,8 @@ export default function Senso() {
     setStatusFilter,
     statusCounts,
     placasRegistradas,
+    placasSurtidas,
+    litrosPorPlaca,
     editingVehiculo,
     deleteTarget,
     handleSubmit,
@@ -54,6 +57,13 @@ export default function Senso() {
     requestBulkDelete,
     cancelBulkDelete,
     confirmBulkDelete,
+    bulkSurtirOpen,
+    bulkSurtirCounts,
+    surtirLitros,
+    requestBulkSurtir,
+    cancelBulkSurtir,
+    confirmBulkSurtir,
+    setSurtirLitrosPorTipo,
   } = useSenso()
 
   return (
@@ -98,26 +108,30 @@ export default function Senso() {
               </button>
             </div>
           </div>
-          <div className="d-flex flex-wrap gap-2 mt-3" role="group" aria-label="Filtrar vehículos por estado">
-            {([
-              ['todos', 'Todos'],
-              ['surtidos', 'Ya surtidos'],
-              ['no-surtidos', 'No surtidos'],
-            ] as const).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                className={`btn btn-sm ${statusFilter === value ? 'btn-primary' : 'btn-outline-primary'}`}
-                onClick={() => setStatusFilter(value)}
-              >
-                {label} ({statusCounts[value]})
-              </button>
-            ))}
-          </div>
         </div>
       </div>
 
-      <div className="card shadow">
+      <div className="senso-status-tabs d-flex align-items-end justify-content-end" role="tablist" aria-label="Filtrar vehículos por estado">
+        {([
+          ['todos', 'Todos'],
+          ['registrados', 'Registrados'],
+          ['surtidos', 'Ya surtidos'],
+          ['no-surtidos', 'No surtidos'],
+        ] as const).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={statusFilter === value}
+            className={`senso-status-tab ${statusFilter === value ? 'active' : ''}`}
+            onClick={() => setStatusFilter(value)}
+          >
+            {label} ({statusCounts[value]})
+          </button>
+        ))}
+      </div>
+
+      <div className="card shadow senso-vehicles-card">
         <div className="card-body p-3">
           <h5 className="card-title mb-3">
             Vehículos inscritos ({vehiculos.length}
@@ -143,27 +157,40 @@ export default function Senso() {
                   </label>
                 </div>
                 {selectedIds.length > 0 && (
-                  <button
-                    type="button"
-                    className="btn btn-danger btn-sm d-flex align-items-center gap-1"
-                    onClick={requestBulkDelete}
-                    disabled={loading}
-                  >
-                    <FaTrash /> Eliminar ({selectedIds.length})
-                  </button>
+                  <div className="d-flex gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-success btn-sm d-flex align-items-center gap-1"
+                      onClick={requestBulkSurtir}
+                      disabled={loading}
+                    >
+                      <FaTint /> Surtir ({selectedIds.length})
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-danger btn-sm d-flex align-items-center gap-1"
+                      onClick={requestBulkDelete}
+                      disabled={loading}
+                    >
+                      <FaTrash /> Eliminar ({selectedIds.length})
+                    </button>
+                  </div>
                 )}
               </div>
               <div className="list-group">
                 {vehiculos.map((v) => {
                   const TipoIcon = TIPO_ICON[v.tipoVehiculo] ?? FaCar
                   const isSelected = Boolean(v.id && selectedIds.includes(v.id))
-                  const isSurtido = placasRegistradas.has(v.placa.trim().toUpperCase())
+                  const placaNormalizada = v.placa.trim().toUpperCase()
+                  const isSurtido = placasSurtidas.has(placaNormalizada)
+                  const isRegistrado = placasRegistradas.has(placaNormalizada) && !isSurtido
+                  const litrosHoy = litrosPorPlaca[v.placa.trim().toUpperCase()] ?? 0
                   return (
                     <div
                       key={v.id}
                       className={`list-group-item d-flex justify-content-between align-items-center gap-2 ${
                         isSurtido ? 'bg-success-subtle' : ''
-                      }`}
+                      } ${isRegistrado ? 'bg-warning-subtle' : ''}`}
                     >
                       <div className="d-flex align-items-center gap-3">
                         <input
@@ -180,12 +207,15 @@ export default function Senso() {
                             <TipoIcon />
                             <span className="text-capitalize">{v.tipoVehiculo}</span>
                             <span>• {v.comunidad}</span>
+                            <span>• {litrosHoy} L hoy</span>
                           </small>
                         </div>
                       </div>
                       <div className="d-flex align-items-center gap-2">
                         {isSurtido ? (
                           <span className="badge text-bg-success">Ya surtido</span>
+                        ) : isRegistrado ? (
+                          <span className="badge text-bg-warning">Registrado</span>
                         ) : (
                           <span className="badge text-bg-secondary">No surtido</span>
                         )}
@@ -235,6 +265,16 @@ export default function Senso() {
         loading={loading}
         onCancel={cancelBulkDelete}
         onConfirm={confirmBulkDelete}
+      />
+
+      <BulkSurtirModal
+        open={bulkSurtirOpen}
+        loading={loading}
+        counts={bulkSurtirCounts}
+        litros={surtirLitros}
+        onChangeLitros={setSurtirLitrosPorTipo}
+        onCancel={cancelBulkSurtir}
+        onConfirm={confirmBulkSurtir}
       />
 
       <AddSensoModal

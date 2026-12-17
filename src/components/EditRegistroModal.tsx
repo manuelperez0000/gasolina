@@ -1,10 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import type { RegistroGasolina, TipoVehiculo } from '../types'
+import type { RegistroGasolina } from '../types'
 import { parseFecha } from '../utils/utils'
 
 export interface EditRegistroPayload {
   placa: string
-  tipoVehiculo: TipoVehiculo
   litros: number
   comunidad: string
   apoyo: string
@@ -27,7 +26,6 @@ export default function EditRegistroModal({
   onSave,
 }: EditRegistroModalProps) {
   const [placa, setPlaca] = useState('')
-  const [tipoVehiculo, setTipoVehiculo] = useState<TipoVehiculo>('moto')
   const [litros, setLitros] = useState('')
   const [comunidad, setComunidad] = useState('La Horqueta')
   const [apoyo, setApoyo] = useState('general')
@@ -36,7 +34,6 @@ export default function EditRegistroModal({
   useEffect(() => {
     if (registro) {
       setPlaca(registro.placa ?? '')
-      setTipoVehiculo(registro.tipoVehiculo ?? 'moto')
       setLitros(String(registro.litros ?? 0))
       setComunidad(registro.comunidad ?? 'La Horqueta')
       setApoyo(registro.apoyo ?? 'general')
@@ -52,7 +49,6 @@ export default function EditRegistroModal({
     if (!registro.id || loading) return
     await onSave(registro.id, {
       placa,
-      tipoVehiculo,
       litros: Number(litros) || 0,
       comunidad: comunidad.trim() || 'La Horqueta',
       apoyo: apoyo.trim() || 'general',
@@ -112,16 +108,11 @@ export default function EditRegistroModal({
               <div className="row g-2 mb-3">
                 <div className="col-6">
                   <label className="form-label">Tipo de vehículo</label>
-                  <select
-                    className="form-select"
-                    value={tipoVehiculo}
-                    onChange={(e) => setTipoVehiculo(e.target.value as TipoVehiculo)}
-                    disabled={loading}
-                  >
-                    <option value="moto">Moto</option>
-                    <option value="carro">Carro</option>
-                    <option value="lancha">Lancha</option>
-                  </select>
+                  <input
+                    className="form-control text-capitalize"
+                    value={registro.tipoVehiculo ?? 'Desconocido'}
+                    disabled
+                  />
                 </div>
                 <div className="col-6">
                   <label className="form-label">Litros</label>

@@ -14,6 +14,9 @@ function getTodayRange(): { start: Date; end: Date } {
 
 interface UseCajeroReturn {
   registros: RegistroGasolina[]
+  statusFilter: 'todos' | 'surtidos' | 'no-surtidos'
+  setStatusFilter: React.Dispatch<React.SetStateAction<'todos' | 'surtidos' | 'no-surtidos'>>
+  statusCounts: Record<'todos' | 'surtidos' | 'no-surtidos', number>
   loading: boolean
   selectedRegistro: RegistroGasolina | null
   modalOpen: boolean
@@ -26,6 +29,7 @@ interface UseCajeroReturn {
 
 export function useCajero(): UseCajeroReturn {
   const [registros, setRegistros] = useState<RegistroGasolina[]>([])
+  const [statusFilter, setStatusFilter] = useState<'todos' | 'surtidos' | 'no-surtidos'>('todos')
   const [loading, setLoading] = useState(true)
   const [selectedRegistro, setSelectedRegistro] = useState<RegistroGasolina | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
@@ -80,6 +84,23 @@ export function useCajero(): UseCajeroReturn {
     setSelectedRegistro(null)
   }, [])
 
+  const statusCounts = registros.reduce(
+    (counts, registro) => {
+      counts.todos += 1
+      if ((registro.litros ?? 0) > 0) counts.surtidos += 1
+      else counts['no-surtidos'] += 1
+      return counts
+    },
+    { todos: 0, surtidos: 0, 'no-surtidos': 0 } as Record<'todos' | 'surtidos' | 'no-surtidos', number>,
+  )
+
+  const registrosFiltrados = registros.filter((registro) => {
+    if (statusFilter === 'todos') return true
+    return statusFilter === 'surtidos'
+      ? (registro.litros ?? 0) > 0
+      : (registro.litros ?? 0) === 0
+  })
+
   const handleSaveLitros = useCallback(
     async (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault()
@@ -106,7 +127,10 @@ export function useCajero(): UseCajeroReturn {
   }, [fetchRegistros])
 
   return {
-    registros,
+    registros: registrosFiltrados,
+    statusFilter,
+    setStatusFilter,
+    statusCounts,
     loading,
     selectedRegistro,
     modalOpen,

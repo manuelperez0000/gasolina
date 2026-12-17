@@ -12,6 +12,7 @@ import {
 import { toast } from 'react-toastify'
 import { db } from '../db/firebase'
 import type { TipoVehiculo, VehiculoSenso } from '../types'
+import { useUserStore } from '../stores/useUserStore'
 import {
   DEFAULT_COMUNIDAD,
   filterVehiculosSenso,
@@ -26,11 +27,29 @@ import {
 const SENSO_COLLECTION = 'senso'
 const REGISTROS_COLLECTION = 'registros_gasolina'
 
-export type SensoStatusFilter = 'todos' | 'surtidos' | 'no-surtidos'
+export type SensoStatusFilter = 'todos' | 'surtidos' | 'registrados' | 'no-surtidos'
+
+function getTodayRange(): { start: Date; end: Date } {
+  const now = new Date()
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const end = new Date(start.getTime() + 86400000)
+  return { start, end }
+}
+
+function toDate(value: unknown): Date | null {
+  if (value instanceof Date) return value
+  if (value && typeof (value as { toDate?: unknown }).toDate === 'function') {
+    return (value as { toDate: () => Date }).toDate()
+  }
+  return null
+}
 
 export function useSenso() {
   const [vehiculos, setVehiculos] = useState<VehiculoSenso[]>([])
   const [placasRegistradas, setPlacasRegistradas] = useState<Set<string>>(new Set())
+  const [placasSurtidas, setPlacasSurtidas] = useState<Set<string>>(new Set())
+  const [litrosPorPlaca, setLitrosPorPlaca] = useState<Record<string, number>>({})
+  const user = useUserStore((state) => state.user)
   const [loading, setLoading] = useState(false)
   const [placa, setPlaca] = useState('')
   const [tipoVehiculo, setTipoVehiculo] = useState<TipoVehiculo>('carro')
@@ -42,6 +61,12 @@ export function useSenso() {
   const [addModalOpen, setAddModalOpen] = useState(false)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false)
+  const [bulkSurtirOpen, setBulkSurtirOpen] = useState(false)
+  const [surtirLitros, setSurtirLitros] = useState({
+    moto: 10,
+    carro: 25,
+    lancha: 100,
+  })
   const [statusFilter, setStatusFilter] = useState<SensoStatusFilter>('todos')
 
   const cargarVehiculos = useCallback(async () => {
@@ -55,13 +80,27 @@ export function useSenso() {
       const docs = sensoSnapshot.docs.map(
         (d) => ({ id: d.id, ...d.data() }) as VehiculoSenso,
       )
-      const placas = new Set(
-        registrosSnapshot.docs
-          .map((d) => normalizePlaca(String(d.data().placa ?? '')))
-          .filter(Boolean),
-      )
+      const { start, end } = getTodayRange()
+      const registrosHoy = registrosSnapshot.docs.filter((d) => {
+        const fecha = toDate(d.data().fecha)
+        return fecha !== null && fecha >= start && fecha < end
+      })
+      const placas = new Set<string>()
+      const surtidas = new Set<string>()
+      const litrosPorPlacaHoy: Record<string, number> = {}
+      registrosHoy.forEach((d) => {
+        const data = d.data()
+        const placa = normalizePlaca(String(data.placa ?? ''))
+        if (!placa) return
+        placas.add(placa)
+        litrosPorPlacaHoy[placa] =
+          (litrosPorPlacaHoy[placa] ?? 0) + (Number(data.litros) || 0)
+        if ((litrosPorPlacaHoy[placa] ?? 0) > 0) surtidas.add(placa)
+      })
       setVehiculos(docs)
       setPlacasRegistradas(placas)
+      setPlacasSurtidas(surtidas)
+      setLitrosPorPlaca(litrosPorPlacaHoy)
     } catch (error) {
       console.error('Error al cargar senso:', error)
       toast.error('Error al cargar el senso de vehículos')
@@ -243,21 +282,30 @@ export function useSenso() {
     if (statusFilter === 'todos') return porBusqueda
 
     return porBusqueda.filter((vehiculo) => {
-      const surtido = placasRegistradas.has(normalizePlaca(vehiculo.placa))
-      return statusFilter === 'surtidos' ? surtido : !surtido
+      const placa = normalizePlaca(vehiculo.placa)
+      const registrado = placasRegistradas.has(placa)
+      const surtido = placasSurtidas.has(placa)
+      if (statusFilter === 'surtidos') return surtido
+      if (statusFilter === 'registrados') return registrado && !surtido
+      return !registrado
     })
-  }, [vehiculos, search, statusFilter, placasRegistradas])
+  }, [vehiculos, search, statusFilter, placasRegistradas, placasSurtidas])
 
   const statusCounts = useMemo(() => {
-    const surtidos = vehiculos.filter((vehiculo) =>
-      placasRegistradas.has(normalizePlaca(vehiculo.placa)),
-    ).length
+    const counts = { todos: vehiculos.length, surtidos: 0, registrados: 0, 'no-surtidos': 0 }
+    vehiculos.forEach((vehiculo) => {
+      const placa = normalizePlaca(vehiculo.placa)
+      if (placasSurtidas.has(placa)) counts.surtidos += 1
+      else if (placasRegistradas.has(placa)) counts.registrados += 1
+      else counts['no-surtidos'] += 1
+    })
     return {
-      todos: vehiculos.length,
-      surtidos,
-      'no-surtidos': vehiculos.length - surtidos,
+      todos: counts.todos,
+      surtidos: counts.surtidos,
+      registrados: counts.registrados,
+      'no-surtidos': counts['no-surtidos'],
     }
-  }, [vehiculos, placasRegistradas])
+  }, [vehiculos, placasRegistradas, placasSurtidas])
 
   const allSelected =
     vehiculosFiltrados.length > 0 &&
@@ -312,6 +360,105 @@ export function useSenso() {
     }
   }, [selectedIds, editingVehiculo?.id, cargarVehiculos])
 
+  const bulkSurtirCounts = useMemo(() => {
+    const counts = { moto: 0, carro: 0, lancha: 0 }
+    vehiculos
+      .filter((vehiculo) =>
+        vehiculo.id &&
+        selectedIds.includes(vehiculo.id) &&
+        !placasSurtidas.has(normalizePlaca(vehiculo.placa)),
+      )
+      .forEach((vehiculo) => {
+        counts[vehiculo.tipoVehiculo] += 1
+      })
+    return counts
+  }, [vehiculos, selectedIds, placasSurtidas])
+
+  const requestBulkSurtir = useCallback(() => {
+    if (selectedIds.length === 0) return
+    setBulkSurtirOpen(true)
+  }, [selectedIds.length])
+
+  const cancelBulkSurtir = useCallback(() => {
+    setBulkSurtirOpen(false)
+  }, [])
+
+  const setSurtirLitrosPorTipo = useCallback(
+    (tipo: 'moto' | 'carro' | 'lancha', value: number) => {
+      setSurtirLitros((prev) => ({ ...prev, [tipo]: value }))
+    },
+    [],
+  )
+
+  const confirmBulkSurtir = useCallback(async () => {
+    if (selectedIds.length === 0) return
+    const username = user?.username
+    if (!username) {
+      toast.error('Usuario no autenticado')
+      return
+    }
+
+    const seleccionados = vehiculos
+      .filter((vehiculo) => vehiculo.id && selectedIds.includes(vehiculo.id))
+      .filter((vehiculo, index, items) =>
+        items.findIndex((item) => normalizePlaca(item.placa) === normalizePlaca(vehiculo.placa)) === index,
+      )
+
+    setLoading(true)
+    try {
+      const registrosSnapshot = await getDocs(collection(db, REGISTROS_COLLECTION))
+      const { start, end } = getTodayRange()
+      const registrosHoy = registrosSnapshot.docs.filter((d) => {
+        const fecha = toDate(d.data().fecha)
+        return fecha !== null && fecha >= start && fecha < end
+      })
+      const porRegistrar = seleccionados.filter((vehiculo) => {
+        const placa = normalizePlaca(vehiculo.placa)
+        return !registrosHoy.some(
+          (d) => normalizePlaca(String(d.data().placa ?? '')) === placa &&
+            (Number(d.data().litros) || 0) > 0,
+        )
+      })
+      if (porRegistrar.length === 0) {
+        toast.info('Los vehículos seleccionados ya están surtidos hoy.')
+        return
+      }
+
+      const now = new Date()
+      await Promise.all(porRegistrar.map(async (vehiculo) => {
+        const placa = normalizePlaca(vehiculo.placa)
+        const registroCero = registrosHoy.find(
+          (d) => normalizePlaca(String(d.data().placa ?? '')) === placa &&
+            (Number(d.data().litros) || 0) === 0,
+        )
+        if (registroCero) {
+          await updateDoc(doc(db, REGISTROS_COLLECTION, registroCero.id), {
+            litros: surtirLitros[vehiculo.tipoVehiculo],
+          })
+          return
+        }
+        await addDoc(collection(db, REGISTROS_COLLECTION), {
+            placa: normalizePlaca(vehiculo.placa),
+            fecha: now,
+            registradoPor: username,
+            litros: surtirLitros[vehiculo.tipoVehiculo],
+            comunidad: normalizeComunidad(vehiculo.comunidad) || 'La Horqueta',
+            apoyo: 'general',
+            tipoVehiculo: vehiculo.tipoVehiculo,
+          })
+      }))
+      toast.success(`Se surtieron ${porRegistrar.length} vehículo(s).`)
+      setSelectedIds([])
+      setBulkSurtirOpen(false)
+      await cargarVehiculos()
+    } catch (error) {
+      console.error('Error al surtir vehículos seleccionados:', error)
+      toast.error('Error al registrar los vehículos seleccionados')
+    } finally {
+      setLoading(false)
+    }
+  }, [selectedIds, vehiculos, user?.username, surtirLitros, cargarVehiculos])
+
   return {
     vehiculos: vehiculosFiltrados,
     totalVehiculos: vehiculos.length,
@@ -328,6 +475,8 @@ export function useSenso() {
     setStatusFilter,
     statusCounts,
     placasRegistradas,
+    placasSurtidas,
+    litrosPorPlaca,
     editingVehiculo,
     deleteTarget,
     handleSubmit,
@@ -347,10 +496,17 @@ export function useSenso() {
     selectedIds,
     allSelected,
     bulkDeleteOpen,
+    bulkSurtirOpen,
+    bulkSurtirCounts,
+    surtirLitros,
     toggleSelect,
     toggleSelectAll,
     requestBulkDelete,
     cancelBulkDelete,
     confirmBulkDelete,
+    requestBulkSurtir,
+    cancelBulkSurtir,
+    confirmBulkSurtir,
+    setSurtirLitrosPorTipo,
   }
 }

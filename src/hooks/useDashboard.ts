@@ -57,16 +57,6 @@ export function useDashboard(): UseDashboardReturn {
   const [editingPlaca, setEditingPlaca] = useState('')
   const [editingRegistro, setEditingRegistro] = useState<RegistroGasolina | null>(null)
 
-  const [tipoVehiculo, setTipoVehiculo] = useState<'moto' | 'carro' | 'lancha'>(() => {
-    try {
-      const raw = window.localStorage.getItem('gasolina-tipo')
-      if (raw === 'moto' || raw === 'carro' || raw === 'lancha') return raw
-    } catch(err) {
-      console.error('Error reading gasolina-tipo from localStorage:', err)
-    }
-    return 'moto'
-  })
-  
   const [litros, setLitros] = useState<string>('')
   const [fecha, setFecha] = useState<string>(() => {
     const d = new Date()
@@ -104,6 +94,18 @@ export function useDashboard(): UseDashboardReturn {
           return {
             success: false,
             message: 'Este vehículo no se encuentra en el senso',
+          }
+        }
+
+        const tipoVehiculoSenso = sensoSnapshot.docs[0].data().tipoVehiculo
+        if (
+          tipoVehiculoSenso !== 'moto' &&
+          tipoVehiculoSenso !== 'carro' &&
+          tipoVehiculoSenso !== 'lancha'
+        ) {
+          return {
+            success: false,
+            message: 'El vehículo no tiene un tipo válido configurado en el senso',
           }
         }
 
@@ -147,7 +149,7 @@ export function useDashboard(): UseDashboardReturn {
           litros: Number(litros) || 0,
           comunidad: comunidad || 'La Horqueta',
           apoyo: apoyo || 'general',
-          tipoVehiculo: tipoVehiculo,
+          tipoVehiculo: tipoVehiculoSenso,
         })
 
         return { success: true, message: '¡Registrado con éxito!' }
@@ -162,7 +164,7 @@ export function useDashboard(): UseDashboardReturn {
         setLoading(false)
       }
     },
-    [user, fecha, litros, comunidad, apoyo, tipoVehiculo],
+    [user, fecha, litros, comunidad, apoyo],
   )
 
   const editarPlaca = useCallback(
@@ -310,15 +312,6 @@ export function useDashboard(): UseDashboardReturn {
     }
   }, [submitResult])
 
-  // persist tipoVehiculo
-  useEffect(() => {
-    try {
-      window.localStorage.setItem('gasolina-tipo', tipoVehiculo)
-    } catch (err) {
-      console.error('Error writing gasolina-tipo to localStorage:', err)
-    }
-  }, [tipoVehiculo])
-
   const handleStartEdit = (registro: { id?: string; placa: string }) => {
     if (!registro.id) return
     setEditingId(registro.id)
@@ -355,7 +348,6 @@ export function useDashboard(): UseDashboardReturn {
       id: string,
       data: {
         placa: string
-        tipoVehiculo: 'moto' | 'carro' | 'lancha'
         litros: number
         comunidad: string
         apoyo: string
@@ -389,6 +381,25 @@ export function useDashboard(): UseDashboardReturn {
           return
         }
 
+        const sensoQuery = query(
+          collection(db, SENSO_COLLECTION),
+          where('placa', '==', placaUpper),
+        )
+        const sensoSnapshot = await getDocs(sensoQuery)
+        if (sensoSnapshot.empty) {
+          toast.error('Este vehículo no se encuentra en el senso')
+          return
+        }
+        const tipoVehiculoSenso = sensoSnapshot.docs[0].data().tipoVehiculo
+        if (
+          tipoVehiculoSenso !== 'moto' &&
+          tipoVehiculoSenso !== 'carro' &&
+          tipoVehiculoSenso !== 'lancha'
+        ) {
+          toast.error('El vehículo no tiene un tipo válido configurado en el senso')
+          return
+        }
+
         const now = new Date()
         const parts = data.fecha.split('-').map((p) => Number(p))
         const fechaValue = new Date(
@@ -403,7 +414,7 @@ export function useDashboard(): UseDashboardReturn {
 
         await updateDoc(doc(db, REGISTROS_COLLECTION, id), {
           placa: placaUpper,
-          tipoVehiculo: data.tipoVehiculo,
+          tipoVehiculo: tipoVehiculoSenso,
           litros: data.litros,
           comunidad: data.comunidad,
           apoyo: data.apoyo,
@@ -444,8 +455,6 @@ export function useDashboard(): UseDashboardReturn {
     openEditModal,
     closeEditModal,
     saveEditRegistro,
-    tipoVehiculo,
-    setTipoVehiculo,
     litros,
     setLitros,
     fecha,

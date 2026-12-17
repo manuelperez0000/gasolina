@@ -98,6 +98,74 @@ h6 {
   box-shadow: 0 4px 16px rgba(11, 19, 43, 0.06) !important;
 }
 
+.senso-status-tabs {
+  gap: 3px;
+  margin: 0 0 -1px auto;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-gutter: auto;
+  z-index: 1;
+}
+
+.senso-status-tab {
+  border: 1px solid var(--border-subtle);
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  background: var(--gray-200);
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  line-height: 1;
+  padding: 9px 10px;
+  white-space: nowrap;
+  filter: brightness(.94);
+}
+
+.senso-status-tab.active {
+  background: var(--surface-card);
+  border-bottom: 0;
+  color: var(--text);
+  filter: none;
+  padding-bottom: 10px;
+  position: relative;
+  z-index: 2;
+}
+
+.senso-status-tab.active::after {
+  content: '';
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  bottom: -1px;
+  height: 1px;
+  background: var(--surface-card);
+}
+
+.senso-status-tab:focus-visible {
+  outline: 2px solid var(--blue-600);
+  outline-offset: 2px;
+}
+
+.senso-vehicles-card {
+  border-radius: 12px 0 12px 12px;
+  position: relative;
+}
+
+.senso-vehicles-card.card {
+  border-top-left-radius: 12px;
+  border-top-right-radius: 0;
+}
+
+.cajero-card {
+  border-radius: 12px 0 12px 12px;
+  position: relative;
+}
+
+.cajero-card.card {
+  border-top-left-radius: 12px;
+  border-top-right-radius: 0;
+}
+
 .modal-content {
   border: 1px solid var(--border-subtle);
   border-radius: 14px;

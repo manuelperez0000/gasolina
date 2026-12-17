@@ -12,6 +12,9 @@ const Cajero = () => {
     openModal,
     closeModal,
     handleSaveLitros,
+    statusFilter,
+    setStatusFilter,
+    statusCounts,
   } = useCajero()
 
   const totalLitros = registros.reduce((sum, r) => sum + (r.litros ?? 0), 0)
@@ -19,9 +22,27 @@ const Cajero = () => {
   return (
     <div>
       <div className="container p-1">
-        <div className="card shadow">
+        <div className="senso-status-tabs d-flex align-items-end justify-content-end" role="tablist" aria-label="Filtrar registros por estado">
+          {([
+            ['todos', 'Todos'],
+            ['surtidos', 'Ya surtidos'],
+            ['no-surtidos', 'No surtidos'],
+          ] as const).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={statusFilter === value}
+              className={`senso-status-tab ${statusFilter === value ? 'active' : ''}`}
+              onClick={() => setStatusFilter(value)}
+            >
+              {label} ({statusCounts[value]})
+            </button>
+          ))}
+        </div>
+        <div className="card shadow cajero-card">
           <div className="card-body p-3">
-            <div className="d-flex align-items-center justify-content-between mb-3">
+            <div className="mb-3">
               <h5 className="card-title mb-0">{registros.length} registros · {totalLitros} L</h5>
             </div>
 

@@ -23,8 +23,6 @@ const Dashboard = () => {
     openEditModal,
     closeEditModal,
     saveEditRegistro,
-    tipoVehiculo,
-    setTipoVehiculo,
     litros,
     setLitros,
     fecha,
@@ -58,33 +56,7 @@ const Dashboard = () => {
             <form onSubmit={handleSubmit}>
               <div className="mb-3">
 
-                <div className="d-flex align-items-center justify-content-between mb-1 w-100">
-                  <h5 className="card-title">Registrar Surtido</h5>
-                  <div className="btn-group" role="group" aria-label="Tipo de vehiculo">
-
-                    <button
-                      type="button"
-                      className={`btn ${tipoVehiculo === 'carro' ? 'btn-primary' : 'btn-outline-primary'}`}
-                      onClick={() => setTipoVehiculo('carro')}
-                    >
-                      <FaCar />
-                    </button>
-                    <button
-                      type="button"
-                      className={`btn ${tipoVehiculo === 'moto' ? 'btn-primary' : 'btn-outline-primary'}`}
-                      onClick={() => setTipoVehiculo('moto')}
-                    >
-                      <FaMotorcycle />
-                    </button>
-                    <button
-                      type="button"
-                      className={`btn ${tipoVehiculo === 'lancha' ? 'btn-primary' : 'btn-outline-primary'}`}
-                      onClick={() => setTipoVehiculo('lancha')}
-                    >
-                      <FaShip />
-                    </button>
-                  </div>
-                </div>
+                <h5 className="card-title mb-1">Registrar Surtido</h5>
 
                 <div className="d-flex gap-2 w-100">
                   <div className="w-100 gap-2 d-flex justify-content-between align-items-center">
