@@ -24,9 +24,13 @@ import {
 } from '../utils/sensoUtils'
 
 const SENSO_COLLECTION = 'senso'
+const REGISTROS_COLLECTION = 'registros_gasolina'
+
+export type SensoStatusFilter = 'todos' | 'surtidos' | 'no-surtidos'
 
 export function useSenso() {
   const [vehiculos, setVehiculos] = useState<VehiculoSenso[]>([])
+  const [placasRegistradas, setPlacasRegistradas] = useState<Set<string>>(new Set())
   const [loading, setLoading] = useState(false)
   const [placa, setPlaca] = useState('')
   const [tipoVehiculo, setTipoVehiculo] = useState<TipoVehiculo>('carro')
@@ -38,16 +42,26 @@ export function useSenso() {
   const [addModalOpen, setAddModalOpen] = useState(false)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false)
+  const [statusFilter, setStatusFilter] = useState<SensoStatusFilter>('todos')
 
   const cargarVehiculos = useCallback(async () => {
     setLoading(true)
     try {
       const q = query(collection(db, SENSO_COLLECTION), orderBy('placa', 'asc'))
-      const snapshot = await getDocs(q)
-      const docs = snapshot.docs.map(
+      const [sensoSnapshot, registrosSnapshot] = await Promise.all([
+        getDocs(q),
+        getDocs(collection(db, REGISTROS_COLLECTION)),
+      ])
+      const docs = sensoSnapshot.docs.map(
         (d) => ({ id: d.id, ...d.data() }) as VehiculoSenso,
       )
+      const placas = new Set(
+        registrosSnapshot.docs
+          .map((d) => normalizePlaca(String(d.data().placa ?? '')))
+          .filter(Boolean),
+      )
       setVehiculos(docs)
+      setPlacasRegistradas(placas)
     } catch (error) {
       console.error('Error al cargar senso:', error)
       toast.error('Error al cargar el senso de vehículos')
@@ -224,10 +238,26 @@ export function useSenso() {
     [vehiculos, cargarVehiculos],
   )
 
-  const vehiculosFiltrados = useMemo(
-    () => filterVehiculosSenso(vehiculos, search),
-    [vehiculos, search],
-  )
+  const vehiculosFiltrados = useMemo(() => {
+    const porBusqueda = filterVehiculosSenso(vehiculos, search)
+    if (statusFilter === 'todos') return porBusqueda
+
+    return porBusqueda.filter((vehiculo) => {
+      const surtido = placasRegistradas.has(normalizePlaca(vehiculo.placa))
+      return statusFilter === 'surtidos' ? surtido : !surtido
+    })
+  }, [vehiculos, search, statusFilter, placasRegistradas])
+
+  const statusCounts = useMemo(() => {
+    const surtidos = vehiculos.filter((vehiculo) =>
+      placasRegistradas.has(normalizePlaca(vehiculo.placa)),
+    ).length
+    return {
+      todos: vehiculos.length,
+      surtidos,
+      'no-surtidos': vehiculos.length - surtidos,
+    }
+  }, [vehiculos, placasRegistradas])
 
   const allSelected =
     vehiculosFiltrados.length > 0 &&
@@ -294,6 +324,10 @@ export function useSenso() {
     setComunidad,
     search,
     setSearch,
+    statusFilter,
+    setStatusFilter,
+    statusCounts,
+    placasRegistradas,
     editingVehiculo,
     deleteTarget,
     handleSubmit,

@@ -26,6 +26,10 @@ export default function Senso() {
     setComunidad,
     search,
     setSearch,
+    statusFilter,
+    setStatusFilter,
+    statusCounts,
+    placasRegistradas,
     editingVehiculo,
     deleteTarget,
     handleSubmit,
@@ -94,6 +98,22 @@ export default function Senso() {
               </button>
             </div>
           </div>
+          <div className="d-flex flex-wrap gap-2 mt-3" role="group" aria-label="Filtrar vehículos por estado">
+            {([
+              ['todos', 'Todos'],
+              ['surtidos', 'Ya surtidos'],
+              ['no-surtidos', 'No surtidos'],
+            ] as const).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                className={`btn btn-sm ${statusFilter === value ? 'btn-primary' : 'btn-outline-primary'}`}
+                onClick={() => setStatusFilter(value)}
+              >
+                {label} ({statusCounts[value]})
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -137,10 +157,13 @@ export default function Senso() {
                 {vehiculos.map((v) => {
                   const TipoIcon = TIPO_ICON[v.tipoVehiculo] ?? FaCar
                   const isSelected = Boolean(v.id && selectedIds.includes(v.id))
+                  const isSurtido = placasRegistradas.has(v.placa.trim().toUpperCase())
                   return (
                     <div
                       key={v.id}
-                      className="list-group-item d-flex justify-content-between align-items-center gap-2"
+                      className={`list-group-item d-flex justify-content-between align-items-center gap-2 ${
+                        isSurtido ? 'bg-success-subtle' : ''
+                      }`}
                     >
                       <div className="d-flex align-items-center gap-3">
                         <input
@@ -160,25 +183,32 @@ export default function Senso() {
                           </small>
                         </div>
                       </div>
-                      <div className="btn-group">
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-outline-primary"
-                          onClick={() => startEdit(v)}
-                          disabled={loading}
-                          aria-label={`Editar ${v.placa}`}
-                        >
-                          <FaPencilAlt />
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-outline-danger"
-                          onClick={() => requestDelete(v)}
-                          disabled={loading}
-                          aria-label={`Eliminar ${v.placa}`}
-                        >
-                          <FaTrash />
-                        </button>
+                      <div className="d-flex align-items-center gap-2">
+                        {isSurtido ? (
+                          <span className="badge text-bg-success">Ya surtido</span>
+                        ) : (
+                          <span className="badge text-bg-secondary">No surtido</span>
+                        )}
+                        <div className="btn-group">
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-primary"
+                            onClick={() => startEdit(v)}
+                            disabled={loading}
+                            aria-label={`Editar ${v.placa}`}
+                          >
+                            <FaPencilAlt />
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-danger"
+                            onClick={() => requestDelete(v)}
+                            disabled={loading}
+                            aria-label={`Eliminar ${v.placa}`}
+                          >
+                            <FaTrash />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   )
