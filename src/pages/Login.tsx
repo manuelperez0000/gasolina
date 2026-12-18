@@ -1,7 +1,42 @@
 import { FiEye, FiEyeOff } from 'react-icons/fi'
+import { FiDownload } from 'react-icons/fi'
+import { useEffect, useState } from 'react'
 import logo from '../assets/logo.png'
 import useLogin from '../hooks/useLogin'
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>
+}
+
 export default function Login() {
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
+  const [installMessage, setInstallMessage] = useState('')
+
+  useEffect(() => {
+    const handleBeforeInstallPrompt = (event: Event) => {
+      event.preventDefault()
+      setInstallPrompt(event as BeforeInstallPromptEvent)
+    }
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
+    return () => window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
+  }, [])
+
+  const handleInstall = async () => {
+    if (installPrompt) {
+      await installPrompt.prompt()
+      await installPrompt.userChoice
+      setInstallPrompt(null)
+      return
+    }
+
+    const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent)
+    setInstallMessage(
+      isIos
+        ? 'En iPhone/iPad: pulsa Compartir y luego “Agregar a pantalla de inicio”.'
+        : 'Abre el menú del navegador y selecciona “Instalar aplicación” o “Agregar a pantalla de inicio”.',
+    )
+  }
 
   const {
     email,
@@ -79,6 +114,14 @@ export default function Login() {
               {loading ? <i className="spinner-border spinner-border-sm" role="status" aria-hidden="true"></i> : 'Entrar'}
             </button>
           </form>
+          <button type="button" className="btn btn-outline-primary w-100 mt-3 d-flex align-items-center justify-content-center gap-2" onClick={handleInstall}>
+            <FiDownload /> Instalar en el teléfono
+          </button>
+          {installMessage && (
+            <div className="alert alert-info py-2 px-3 mt-3 mb-0 small" role="status">
+              {installMessage}
+            </div>
+          )}
         </div>
       </div>
     </div>
